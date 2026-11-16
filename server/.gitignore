@@ -1,4 +1,5 @@
- 
+keys/private.pem
+routes/test.routes.js
 # Logs
 logs
 *.log
