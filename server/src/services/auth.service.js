@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import dotenv from "dotenv";
 import User from "../models/User.js";
+import Role from "../models/Role.js";
 dotenv.config();
 
  const hashPassword = async (password) => {
@@ -14,7 +15,7 @@ dotenv.config();
  const findUserByEmail = async (email) => {
     return await User.findOne({
         email: email.toLowerCase().trim()
-    }).select("+passwordHash");
+    }).select("+passwordHash tokenVersion status role emailVerified");
 };
 const createUser = async({
     firstName,
@@ -31,6 +32,12 @@ const createUser = async({
         error.statusCode = 409;
         throw error;
     }
+    const guestRole = await Role.findOne({ name: "GUEST", isActive: true }).select("_id");
+    if (!guestRole) {
+        const error = new Error("Active GUEST role is not configured");
+        error.statusCode = 503;
+        throw error;
+    }
     const passwordHash = await hashPassword(password);
     const user = await User.create({
         firstName,
@@ -38,7 +45,8 @@ const createUser = async({
         email,
         phone,
         passwordHash,
-        role:"GUEST" // the client does not decide the role it is one part of the security boundary
+        role:"GUEST",
+        roleRef: guestRole._id
     })
     return user;
 }
