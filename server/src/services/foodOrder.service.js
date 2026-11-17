@@ -19,18 +19,6 @@ export const createFoodOrder = async ({
     throw error;
   }
 
-  const orderSession = await OrderSession.findOne({
-    sessionToken,
-    status: "ACTIVE",
-    expiresAt: { $gt: new Date() }
-  });
-
-  if (!orderSession ) {
-    const error = new Error("Order session is invalid or expired");
-    error.statusCode = 401;
-    throw error;
-  }
-
   if (idempotency?.keyHash) {
     const existing = await FoodOrder.findOne({
       idempotencyScope: idempotency.scope,
@@ -41,6 +29,18 @@ export const createFoodOrder = async ({
         .populate("table", "tableNumber")
         .lean();
     }
+  }
+
+  const orderSession = await OrderSession.findOne({
+    sessionToken,
+    status: "ACTIVE",
+    expiresAt: { $gt: new Date() }
+  });
+
+  if (!orderSession ) {
+    const error = new Error("Order session is invalid or expired");
+    error.statusCode = 401;
+    throw error;
   }
 
   const dbSession = await mongoose.startSession();

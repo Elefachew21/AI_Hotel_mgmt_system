@@ -13,12 +13,17 @@ export const createOrderSession = async (publicToken, idempotency = null) => {
     const existing = await OrderSession.findOne({
       idempotencyScope: idempotency.scope,
       idempotencyKeyHash: idempotency.keyHash,
-    }).lean();
+    })
+      .populate("table", "tableNumber")
+      .lean();
     if (existing) {
       return {
         sessionToken: existing.sessionToken,
         expiresAt: existing.expiresAt,
-        table: { id: existing.table },
+        table: {
+          id: existing.table?._id ?? existing.table,
+          tableNumber: existing.table?.tableNumber,
+        },
       };
     }
   }
