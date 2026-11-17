@@ -8,7 +8,20 @@ const generateSessionToken = () => {
   return crypto.randomBytes(32).toString("hex");
 };
 
-export const createOrderSession = async (publicToken) => {
+export const createOrderSession = async (publicToken, idempotency = null) => {
+  if (idempotency?.keyHash) {
+    const existing = await OrderSession.findOne({
+      idempotencyScope: idempotency.scope,
+      idempotencyKeyHash: idempotency.keyHash,
+    }).lean();
+    if (existing) {
+      return {
+        sessionToken: existing.sessionToken,
+        expiresAt: existing.expiresAt,
+        table: { id: existing.table },
+      };
+    }
+  }
   const table = await RestaurantTable.findOne({
     publicToken,
     isActive: true,
@@ -25,12 +38,26 @@ export const createOrderSession = async (publicToken) => {
     Date.now() + SESSION_DURATION_MINUTES * 60 * 1000
   );
 
-  const session = await OrderSession.create({
-    sessionToken: generateSessionToken(),
-    table: table._id,
-    status: "ACTIVE",
-    expiresAt
-  });
+  let session;
+  try {
+    session = await OrderSession.create({
+      sessionToken: generateSessionToken(),
+      table: table._id,
+      status: "ACTIVE",
+      expiresAt,
+      idempotencyScope: idempotency?.scope ?? null,
+      idempotencyKeyHash: idempotency?.keyHash ?? null,
+      idempotencyRequestHash: idempotency?.requestHash ?? null,
+    });
+  } catch (error) {
+    if (error?.code === 11000 && idempotency?.keyHash) {
+      session = await OrderSession.findOne({
+        idempotencyScope: idempotency.scope,
+        idempotencyKeyHash: idempotency.keyHash,
+      });
+    }
+    if (!session) throw error;
+  }
 
   return {
     sessionToken: session.sessionToken,

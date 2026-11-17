@@ -10,7 +10,8 @@ import { emitKotCreated } from "../realtime/kitchen.events.js";
 export const createFoodOrder = async ({
   sessionToken,
   items,
-  customerNotes
+  customerNotes,
+  idempotency = null,
 }) => {
   if (!Array.isArray(items) || items.length === 0) {
     const error = new Error("Order must contain at least one item");
@@ -28,6 +29,18 @@ export const createFoodOrder = async ({
     const error = new Error("Order session is invalid or expired");
     error.statusCode = 401;
     throw error;
+  }
+
+  if (idempotency?.keyHash) {
+    const existing = await FoodOrder.findOne({
+      idempotencyScope: idempotency.scope,
+      idempotencyKeyHash: idempotency.keyHash,
+    });
+    if (existing) {
+      return FoodOrder.findById(existing._id)
+        .populate("table", "tableNumber")
+        .lean();
+    }
   }
 
   const dbSession = await mongoose.startSession();
@@ -107,6 +120,9 @@ let createdKot;
             status: "PENDING",
             totalAmount,
             customerNotes: customerNotes?.trim() || null
+            ,idempotencyScope: idempotency?.scope ?? null
+            ,idempotencyKeyHash: idempotency?.keyHash ?? null
+            ,idempotencyRequestHash: idempotency?.requestHash ?? null
           }
         ],
         { session: dbSession }
@@ -138,6 +154,19 @@ let createdKot;
     return FoodOrder.findById(createdOrder._id)
       .populate("table", "tableNumber")
       .lean();
+  } catch (error) {
+    if (error?.code === 11000 && idempotency?.keyHash) {
+      const existing = await FoodOrder.findOne({
+        idempotencyScope: idempotency.scope,
+        idempotencyKeyHash: idempotency.keyHash,
+      });
+      if (existing) {
+        return FoodOrder.findById(existing._id)
+          .populate("table", "tableNumber")
+          .lean();
+      }
+    }
+    throw error;
   } finally {
     await dbSession.endSession();
   }

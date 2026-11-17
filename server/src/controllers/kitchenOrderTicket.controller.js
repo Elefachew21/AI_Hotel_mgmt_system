@@ -6,6 +6,7 @@ import {
   markKotReady,
   cancelKot
 } from "../services/kitchenOrderTicket.service.js";
+import { executeIdempotently, toPlain } from "../services/idempotency.service.js";
 
 
 
@@ -39,16 +40,24 @@ export const getKot = async (req, res, next) => {
 
 export const startKotCooking = async (req, res, next) => {
   try {
-    const kot = await startCooking(
-      req.params.id,
-      req.user.id
-    );
-
-    return res.status(200).json({
-      success: true,
-      message: "Kitchen order has started cooking",
-      data: { kot }
+    const result = await executeIdempotently({
+      req,
+      operation: "kitchen.kot.start",
+      payload: { kotId: req.params.id },
+      execute: async () => {
+        const kot = await startCooking(req.params.id, req.user.id);
+        return {
+          statusCode: 200,
+          resourceId: kot._id,
+          body: {
+            success: true,
+            message: "Kitchen order has started cooking",
+            data: { kot: toPlain(kot) },
+          },
+        };
+      },
     });
+    return res.status(result.statusCode).json(result.body);
   } catch (error) {
     next(error);
   }
@@ -56,16 +65,24 @@ export const startKotCooking = async (req, res, next) => {
 
 export const completeKot = async (req, res, next) => {
   try {
-    const kot = await markKotReady(
-      req.params.id,
-      req.user.id
-    );
-
-    return res.status(200).json({
-      success: true,
-      message: "Kitchen order marked as ready",
-      data: { kot }
+    const result = await executeIdempotently({
+      req,
+      operation: "kitchen.kot.ready",
+      payload: { kotId: req.params.id },
+      execute: async () => {
+        const kot = await markKotReady(req.params.id, req.user.id);
+        return {
+          statusCode: 200,
+          resourceId: kot._id,
+          body: {
+            success: true,
+            message: "Kitchen order marked as ready",
+            data: { kot: toPlain(kot) },
+          },
+        };
+      },
     });
+    return res.status(result.statusCode).json(result.body);
   } catch (error) {
     next(error);
   }
@@ -73,16 +90,24 @@ export const completeKot = async (req, res, next) => {
 
 export const cancelKitchenOrder = async (req, res, next) => {
   try {
-    const kot = await cancelKot(
-      req.params.id,
-      req.user.id
-    );
-
-    return res.status(200).json({
-      success: true,
-      message: "Kitchen order cancelled successfully",
-      data: { kot }
+    const result = await executeIdempotently({
+      req,
+      operation: "kitchen.kot.cancel",
+      payload: { kotId: req.params.id },
+      execute: async () => {
+        const kot = await cancelKot(req.params.id, req.user.id);
+        return {
+          statusCode: 200,
+          resourceId: kot._id,
+          body: {
+            success: true,
+            message: "Kitchen order cancelled successfully",
+            data: { kot: toPlain(kot) },
+          },
+        };
+      },
     });
+    return res.status(result.statusCode).json(result.body);
   } catch (error) {
     next(error);
   }

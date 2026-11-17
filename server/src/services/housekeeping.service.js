@@ -10,6 +10,7 @@ export const createHousekeepingTask = async ({
   roomId,
   assignedStaff,
   reason,
+  sourceReservation = null,
   session,
 }) => {
   const taskNumber = await generateHousekeepingTaskNumber(session);
@@ -20,6 +21,7 @@ export const createHousekeepingTask = async ({
         room: roomId,
         assignedStaff,
         reason: "CHECKOUT",
+        sourceReservation,
         status: "PENDING",
       },
     ],

@@ -20,6 +20,11 @@ const folioSchema = mongoose.Schema({
         index:true
     
     },
+    paymentSequence: {
+      type: Number,
+      required: true,
+      default: 0,
+    },
      closedAt: {
       type: Date,
       default: null

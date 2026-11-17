@@ -80,4 +80,13 @@ folioItemSchema.index({
   createdAt: -1
 });
 
+// A source operation may contribute a given charge only once.
+folioItemSchema.index(
+  { folio: 1, sourceType: 1, sourceId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { sourceId: { $type: "objectId" } },
+  },
+);
+
 export default mongoose.model("FolioItem", folioItemSchema);

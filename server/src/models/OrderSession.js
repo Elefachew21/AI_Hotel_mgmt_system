@@ -26,7 +26,10 @@ const orderSessionSchema = new mongoose.Schema(
     expiresAt: {
       type: Date,
       required: true,
-    }
+    },
+    idempotencyScope: { type: String, default: null },
+    idempotencyKeyHash: { type: String, default: null },
+    idempotencyRequestHash: { type: String, default: null }
   },
   {
     timestamps: true
@@ -36,6 +39,10 @@ const orderSessionSchema = new mongoose.Schema(
 orderSessionSchema.index(
   { expiresAt: 1 },
   { expireAfterSeconds: 0 } // it is important for removing expired session automatically from the database
+);
+orderSessionSchema.index(
+  { idempotencyScope: 1, idempotencyKeyHash: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKeyHash: { $type: "string" } } },
 );
 
 export default mongoose.model("OrderSession", orderSessionSchema);

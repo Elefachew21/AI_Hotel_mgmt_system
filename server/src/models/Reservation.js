@@ -87,7 +87,10 @@ checkedOutBy: {
             type: String,
             trim: true,
             maxlength: 1000
-        }
+        },
+        idempotencyScope: { type: String, default: null },
+        idempotencyKeyHash: { type: String, default: null },
+        idempotencyRequestHash: { type: String, default: null }
     },
     {
         timestamps: true
@@ -100,5 +103,9 @@ reservationSchema.index({
     checkOutDate: 1,
     status: 1
 });
+reservationSchema.index(
+    { idempotencyScope: 1, idempotencyKeyHash: 1 },
+    { unique: true, partialFilterExpression: { idempotencyKeyHash: { $type: "string" } } },
+);
 
 export default mongoose.model("Reservation", reservationSchema);

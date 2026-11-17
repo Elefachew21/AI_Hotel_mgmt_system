@@ -64,7 +64,10 @@ const paymentSchema = new mongoose.Schema(
       trim: true,
       maxlength: 500,
       default: null
-    }
+    },
+    idempotencyScope: { type: String, default: null },
+    idempotencyKeyHash: { type: String, default: null },
+    idempotencyRequestHash: { type: String, default: null }
   },
   {
     timestamps: true
@@ -75,9 +78,16 @@ paymentSchema.index({
   folio: 1,
   createdAt: -1
 });
+paymentSchema.index(
+  { idempotencyScope: 1, idempotencyKeyHash: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKeyHash: { $type: "string" } } },
+);
 
 paymentSchema.index({
-  transactionReference: 1
+  transactionReference: 1,
+}, {
+  unique: true,
+  sparse: true,
 });
 
 export default mongoose.model("Payment", paymentSchema);

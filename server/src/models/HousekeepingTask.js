@@ -41,6 +41,13 @@ const housekeepingTaskSchema = new mongoose.Schema(
       required: true
     },
 
+    sourceReservation: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Reservation",
+      default: null,
+      index: true,
+    },
+
     startedAt: {
       type: Date,
       default: null
@@ -83,6 +90,15 @@ housekeepingTaskSchema.index({
   status: 1,
   createdAt: 1
 });
+
+// A checkout may create only one task for a reservation.
+housekeepingTaskSchema.index(
+  { sourceReservation: 1, reason: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { sourceReservation: { $type: "objectId" } },
+  },
+);
 
 export default mongoose.model(
   "HousekeepingTask",

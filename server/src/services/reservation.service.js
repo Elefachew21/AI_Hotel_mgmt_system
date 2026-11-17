@@ -2,7 +2,7 @@ import Reservation from "../models/Reservation.js";
 import Customer from "../models/Customer.js";
 import Room from "../models/Room.js";
 
-const BLOCKING_STATUS = [ "CONFIRMERD", "CHECKED_IN"];
+const BLOCKING_STATUS = ["CONFIRMED", "CHECKED_IN"];
 const calculateNights = (checkInDate, checkOutDate) => {
     const milliSecondsPerDay = 1000 * 60 * 60 * 24;
     return Math.ceil(
@@ -15,8 +15,16 @@ const createReservation = async({
     checkInDate,
     checkOutDate,
     numberOfGuests,
-    specialRequests
+    specialRequests,
+    idempotency = null,
 }) => {
+    if (idempotency?.keyHash) {
+        const existing = await Reservation.findOne({
+            idempotencyScope: idempotency.scope,
+            idempotencyKeyHash: idempotency.keyHash,
+        });
+        if (existing) return existing;
+    }
     //-----
     // 1. Find the customer
     //-------
@@ -86,19 +94,32 @@ const createReservation = async({
     //-------------------------------
     //7. Create reservation
     //-------------------------------
-    const reservation = await Reservation.create({
-        customer: customerId,
-        room: roomId,
-        checkInDate,
-        checkOutDate,
-        numberOfGuests,
-        pricePerNight,
-        totalAmount,
-        status: "PENDING",
-        specialRequests
-    });
-
-    return reservation;
+    try {
+        const reservation = await Reservation.create({
+            customer: customerId,
+            room: roomId,
+            checkInDate,
+            checkOutDate,
+            numberOfGuests,
+            pricePerNight,
+            totalAmount,
+            status: "PENDING",
+            specialRequests,
+            idempotencyScope: idempotency?.scope ?? null,
+            idempotencyKeyHash: idempotency?.keyHash ?? null,
+            idempotencyRequestHash: idempotency?.requestHash ?? null,
+        });
+        return reservation;
+    } catch (error) {
+        if (error?.code === 11000 && idempotency?.keyHash) {
+            const existing = await Reservation.findOne({
+                idempotencyScope: idempotency.scope,
+                idempotencyKeyHash: idempotency.keyHash,
+            });
+            if (existing) return existing;
+        }
+        throw error;
+    }
 
 
 }

@@ -13,6 +13,10 @@ import {
 import {
   createFoodOrder
 } from "../services/foodOrder.service.js";
+import {
+  executeIdempotently,
+  toPlain,
+} from "../services/idempotency.service.js";
 
 export const getPublicTable = async (req, res, next) => {
   try {
@@ -50,15 +54,22 @@ export const getPublicMenu = async (req, res, next) => {
 
 export const startOrderSession = async (req, res, next) => {
   try {
-    const result = await createOrderSession(
-      req.body.tableToken
-    );
-
-    return res.status(201).json({
-      success: true,
-      message: "Order session created successfully",
-      data: result
+    const idempotentResult = await executeIdempotently({
+      req,
+      operation: "restaurant.order-session.create",
+      publicScope: req.body.tableToken,
+      payload: req.body,
+      execute: async (idempotency) => ({
+        statusCode: 201,
+        body: {
+          success: true,
+          message: "Order session created successfully",
+          data: toPlain(await createOrderSession(req.body.tableToken, idempotency)),
+        },
+      }),
     });
+
+    return res.status(idempotentResult.statusCode).json(idempotentResult.body);
   } catch (error) {
     next(error);
   }
@@ -66,15 +77,26 @@ export const startOrderSession = async (req, res, next) => {
 
 export const submitFoodOrder = async (req, res, next) => {
   try {
-    const order = await createFoodOrder(req.body);
-
-    return res.status(201).json({
-      success: true,
-      message: "Food order submitted successfully",
-      data: {
-        order
-      }
+    const idempotentResult = await executeIdempotently({
+      req,
+      operation: "restaurant.food-order.create",
+      publicScope: req.body.sessionToken,
+      payload: req.body,
+      execute: async (idempotency) => {
+        const order = await createFoodOrder({ ...req.body, idempotency });
+        return {
+          statusCode: 201,
+          resourceId: order._id,
+          body: {
+            success: true,
+            message: "Food order submitted successfully",
+            data: { order: toPlain(order) },
+          },
+        };
+      },
     });
+
+    return res.status(idempotentResult.statusCode).json(idempotentResult.body);
   } catch (error) {
     next(error);
   }

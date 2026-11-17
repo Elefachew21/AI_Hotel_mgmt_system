@@ -78,6 +78,7 @@ export const checkOutReservation = async (reservationId, userId) => {
             {
                                 roomId: updatedRoom._id,
                 assignedStaff: updatedRoom.assignedHousekeeper,
+                sourceReservation: reservation._id,
             reason: "CHECKOUT",
                 session
             }

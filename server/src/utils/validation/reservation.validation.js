@@ -16,6 +16,7 @@ const createReservationSchema = joi.object({
     checkOutDate: joi.date()
         .iso()
         .required()
+        .greater(joi.ref("checkInDate"))
     ,
     numberOfGuests: joi.number()
         .integer()

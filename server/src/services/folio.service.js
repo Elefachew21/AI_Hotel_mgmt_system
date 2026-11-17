@@ -40,7 +40,7 @@ import Reservation from "../models/Reservation.js";
   return folio;
 };
 
- const getFolioTotals = async (folioId) => {
+ const getFolioTotals = async (folioId, session = null) => {
   const [chargeResult, paymentResult] = await Promise.all([
     FolioItem.aggregate([
       {
@@ -56,7 +56,7 @@ import Reservation from "../models/Reservation.js";
           }
         }
       }
-    ]),
+    ]).session(session),
 
     Payment.aggregate([
       {
@@ -73,7 +73,7 @@ import Reservation from "../models/Reservation.js";
           }
         }
       }
-    ])
+    ]).session(session)
   ]);
  
    

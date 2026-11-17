@@ -1,19 +1,27 @@
 import { confirmReservation } from "../services/confirmation.service.js";
+import { executeIdempotently, toPlain } from "../services/idempotency.service.js";
 
 export const confirm = async (req, res, next) => {
   try {
-    const reservation = await confirmReservation(
-      req.params.id,
-      req.user.id
-    );
-
-    return res.status(200).json({
-      success: true,
-      message: "Reservation confirmed successfully",
-      data: {
-        reservation
-      }
+    const result = await executeIdempotently({
+      req,
+      operation: "reservation.confirm",
+      payload: { reservationId: req.params.id },
+      execute: async () => {
+        const reservation = await confirmReservation(req.params.id, req.user.id);
+        return {
+          statusCode: 200,
+          resourceId: reservation._id,
+          body: {
+            success: true,
+            message: "Reservation confirmed successfully",
+            data: { reservation: toPlain(reservation) },
+          },
+        };
+      },
     });
+
+    return res.status(result.statusCode).json(result.body);
   } catch (error) {
     next(error);
   }

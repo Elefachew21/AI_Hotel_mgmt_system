@@ -55,7 +55,10 @@ const foodOrderSchema = new mongoose.Schema(
       trim: true,
       maxlength: 500,
       default: null
-    }
+    },
+    idempotencyScope: { type: String, default: null },
+    idempotencyKeyHash: { type: String, default: null },
+    idempotencyRequestHash: { type: String, default: null }
   },
   {
     timestamps: true
@@ -64,5 +67,9 @@ const foodOrderSchema = new mongoose.Schema(
 
 foodOrderSchema.index({ table: 1, createdAt: -1 });
 foodOrderSchema.index({ status: 1, createdAt: -1 });
+foodOrderSchema.index(
+  { idempotencyScope: 1, idempotencyKeyHash: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKeyHash: { $type: "string" } } },
+);
 
 export default mongoose.model("FoodOrder", foodOrderSchema);
