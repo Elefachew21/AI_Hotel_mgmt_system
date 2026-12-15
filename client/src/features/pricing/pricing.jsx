@@ -1,0 +1,1 @@
+export function PricingToggle({ value, onChange }) { return <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-text"><input type="checkbox" checked={value} onChange={(event) => onChange(event.target.checked)} className="h-4 w-4 accent-[#D4AF37]" /><span>Show prices with taxes and fees</span></label> }

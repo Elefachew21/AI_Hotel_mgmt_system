@@ -1,0 +1,3 @@
+const en = { inquiries: { eyebrow: 'Guest services', title: 'Guest inquiries', all: 'All statuses', loading: 'Loading inquiries…', error: 'Inquiries could not be loaded.', retry: 'Try again', empty: 'No inquiries match this filter.', reference: 'Reference', sender: 'Sender', message: 'Message', status: 'Status' } }
+const am = { inquiries: { eyebrow: 'የእንግዳ አገልግሎት', title: 'የእንግዳ ጥያቄዎች', all: 'ሁሉም ሁኔታዎች', loading: 'ጥያቄዎች በመጫን ላይ…', error: 'ጥያቄዎችን መጫን አልተቻለም።', retry: 'እንደገና ይሞክሩ', empty: 'ከማጣሪያው ጋር የሚስማማ ጥያቄ የለም።', reference: 'ማጣቀሻ', sender: 'ላኪ', message: 'መልዕክት', status: 'ሁኔታ' } }
+export const inquiryResources = { en, am }

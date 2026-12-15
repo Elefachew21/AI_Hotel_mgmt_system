@@ -1,0 +1,2 @@
+export const inclusiveAmount = (base, pricing) => { const amount = Number(base || 0); const service = amount * Number(pricing?.serviceChargeRate || 0) / 100; return amount + service + amount * Number(pricing?.taxRate || 0) / 100 }
+export const formatMoney = (amount, currency = 'ETB') => `${Number(amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`

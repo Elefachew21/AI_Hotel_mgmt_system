@@ -1,0 +1,38 @@
+export const publicResources = {
+  en: {
+    public: { services: 'Services', gallery: 'Gallery', bookUnavailable: 'Online booking is not available yet' },
+    publicRooms: { eyebrow: 'Gethéva Hotel', title: 'Rooms & Suites', description: 'Explore the room categories currently available at Gethéva. Details shown here come from the hotel room catalogue.', loading: 'Loading rooms & suites...', error: 'We could not load the room catalogue right now.', tryAgain: 'Try again', empty: 'No room categories are currently published.', occupancy: 'Maximum occupancy', size: 'Room size', beds: 'Bed configuration', amenities: 'Amenities', imageAlt: '{{name}} room interior', imageUnavailable: 'No image is available for {{name}}', bookingUnavailable: 'Online booking is not available yet. Please check back when the booking journey is connected.' },
+    publicRestaurant: { eyebrow: 'Gethéva Hotel', title: 'Restaurant', description: 'Explore the food and dining selection currently available through the hotel menu.', viewMenu: 'View the menu', experience: 'Dining at Gethéva', experienceText: 'Discover the menu currently available to hotel guests and visitors.', menuHighlights: 'Menu categories', categoryPrompt: 'Browse this category in Food & Dining.', loading: 'Loading menu information...', error: 'We could not load the restaurant information right now.', tryAgain: 'Try again', empty: 'No public menu items are currently available.' },
+    publicFood: { eyebrow: 'Gethéva Restaurant', title: 'Food & Dining', description: 'Browse the currently available menu items by category.', categories: 'Menu categories', allCategories: 'All items', loading: 'Loading the menu...', error: 'We could not load the menu right now.', tryAgain: 'Try again', empty: 'No public menu items are currently available.', noCategoryItems: 'No items are available in this category.', imageAlt: '{{name}} menu item' },
+    guest: { sectionUnavailable: 'This Guest Portal section is not connected yet. Please return to your dashboard while the supported service is being prepared.' },
+    publicSections: {
+      eyebrow: 'Gethéva Hotel', returnHome: 'Return home',
+      about: { title: 'About Gethéva', description: 'This public section is being prepared. Please return to the homepage for the information currently available.' },
+      rooms: { title: 'Rooms & Suites', description: 'Room information will be published here when the public room catalogue is connected.' },
+      restaurant: { title: 'Restaurant', description: 'Restaurant information will be published here when the public dining content is available.' },
+      food: { title: 'Food & Dining', description: 'Dining information will be published here when the public dining content is available.' },
+      facilities: { title: 'Facilities', description: 'Facilities information will be published here when the public hotel content is available.' },
+      services: { title: 'Hotel Services', description: 'Hotel service information will be published here as verified public content becomes available.' },
+      gallery: { title: 'Gallery', description: 'The public gallery will be available when approved hotel media is connected.' },
+      contact: { title: 'Contact Gethéva', description: 'Contact information will be published here when the hotel’s public contact details are configured.' },
+    },
+  },
+  am: {
+    public: { services: 'አገልግሎቶች', gallery: 'ምስል ማዕከል', bookUnavailable: 'የመስመር ላይ ቦታ ማስያዝ እስካሁን አልተዘጋጀም' },
+    publicRooms: { eyebrow: 'ጌቴቫ ሆቴል', title: 'ክፍሎችና ስዊቶች', description: 'በጌቴቫ አሁን ያሉትን የክፍል ምድቦች ይመልከቱ። እዚህ የሚታየው መረጃ ከሆቴሉ የክፍል ካታሎግ የመጣ ነው።', loading: 'ክፍሎችና ስዊቶች በመጫን ላይ...', error: 'የክፍል ካታሎጉን አሁን መጫን አልቻልንም።', tryAgain: 'እንደገና ይሞክሩ', empty: 'በአሁኑ ጊዜ የታተሙ የክፍል ምድቦች የሉም።', occupancy: 'ከፍተኛ የእንግዳ ብዛት', size: 'የክፍል መጠን', beds: 'የአልጋ አቀማመጥ', amenities: 'መገልጫዎች', imageAlt: '{{name}} የክፍል ውስጥ ምስል', imageUnavailable: 'ለ{{name}} ምንም ምስል የለም', bookingUnavailable: 'የመስመር ላይ ቦታ ማስያዝ እስካሁን አልተገናኘም። የቦታ ማስያዣ ሂደቱ ሲዘጋጅ እንደገና ይመልከቱ።' },
+    publicRestaurant: { eyebrow: 'ጌቴቫ ሆቴል', title: 'ምግብ ቤት', description: 'በሆቴሉ ምናሌ በአሁኑ ጊዜ የሚገኙትን የምግብና መመገቢያ ምርጫዎች ይመልከቱ።', viewMenu: 'ምናሌውን ይመልከቱ', experience: 'በጌቴቫ መመገብ', experienceText: 'ለሆቴል እንግዶችና ጎብኚዎች የሚገኘውን ምናሌ ይወቁ።', menuHighlights: 'የምናሌ ምድቦች', categoryPrompt: 'ይህን ምድብ በምግብና መመገቢያ ገጽ ይመልከቱ።', loading: 'የምናሌ መረጃ በመጫን ላይ...', error: 'የምግብ ቤቱን መረጃ አሁን መጫን አልቻልንም።', tryAgain: 'እንደገና ይሞክሩ', empty: 'በአሁኑ ጊዜ ይፋዊ የምናሌ እቃዎች የሉም።' },
+    publicFood: { eyebrow: 'ጌቴቫ ምግብ ቤት', title: 'ምግብና መመገቢያ', description: 'በምድብ የተደራጁትን በአሁኑ ጊዜ የሚገኙ የምናሌ እቃዎችን ይመልከቱ።', categories: 'የምናሌ ምድቦች', allCategories: 'ሁሉንም እቃዎች', loading: 'ምናሌው በመጫን ላይ...', error: 'ምናሌውን አሁን መጫን አልቻልንም።', tryAgain: 'እንደገና ይሞክሩ', empty: 'በአሁኑ ጊዜ ይፋዊ የምናሌ እቃዎች የሉም።', noCategoryItems: 'በዚህ ምድብ ውስጥ የሚገኙ እቃዎች የሉም።', imageAlt: '{{name}} የምናሌ እቃ' },
+    guest: { sectionUnavailable: 'ይህ የእንግዳ ፖርታል ክፍል እስካሁን አልተገናኘም። የሚደገፈው አገልግሎት እስኪዘጋጅ ወደ ዳሽቦርድዎ ይመለሱ።' },
+    publicSections: {
+      eyebrow: 'ጌቴቫ ሆቴል', returnHome: 'ወደ መነሻ ይመለሱ',
+      about: { title: 'ስለ ጌቴቫ', description: 'ይህ ይፋዊ ክፍል በመዘጋጀት ላይ ነው። እባክዎ አሁን ያለውን መረጃ ለማየት ወደ መነሻ ይመለሱ።' },
+      rooms: { title: 'ክፍሎችና ስዊቶች', description: 'የይፋዊ ክፍል ካታሎግ ሲገናኝ የክፍል መረጃ እዚህ ይታተማል።' },
+      restaurant: { title: 'ምግብ ቤት', description: 'የይፋዊ የምግብ ይዘት ሲዘጋጅ የምግብ ቤት መረጃ እዚህ ይታተማል።' },
+      food: { title: 'ምግብና መመገቢያ', description: 'የመመገቢያ መረጃ ሲዘጋጅ እዚህ ይታተማል።' },
+      facilities: { title: 'የሆቴል መገልገያዎች', description: 'የተረጋገጠ የሆቴል ይዘት ሲዘጋጅ መረጃው እዚህ ይታተማል።' },
+      services: { title: 'የሆቴል አገልግሎቶች', description: 'የሆቴል አገልግሎት መረጃ ሲዘጋጅ እዚህ ይታተማል።' },
+      gallery: { title: 'ምስል ማዕከል', description: 'የተፈቀደ የሆቴል ሚዲያ ሲገናኝ ይፋዊ ምስል ማዕከሉ ይገኛል።' },
+      contact: { title: 'ጌቴቫን ያግኙ', description: 'የሆቴሉ ይፋዊ የመገኛ መረጃ ሲዘጋጅ እዚህ ይታተማል።' },
+    },
+  },
+}
