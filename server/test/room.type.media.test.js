@@ -39,4 +39,13 @@ describe("RoomType image persistence", () => {
     await removeRoomTypeImage({ roomTypeId: roomType._id, assetId: secondReference.mediaAsset._id });
     expect(await MediaReference.countDocuments({ ownerType: "RoomType", ownerId: roomType._id })).toBe(0);
   });
+
+  it("continues to expose a legacy embedded image until it is replaced or removed", async () => {
+    const roomType = await createRoomType({ name: "Legacy Media Room", code: `LEGACY_${new mongoose.Types.ObjectId().toString().slice(-8).toUpperCase()}`, maxOccupancy: 2, basePrice: 100 });
+    roomType.image = { url: "https://res.cloudinary.com/example/image/upload/legacy-room.jpg", publicId: "legacy-room" };
+    await roomType.save();
+
+    const visible = (await listPublicRoomTypes()).find((entry) => entry.name === roomType.name);
+    expect(visible.image).toMatchObject({ url: roomType.image.url, publicId: roomType.image.publicId });
+  });
 });

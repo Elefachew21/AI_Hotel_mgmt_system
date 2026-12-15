@@ -12,7 +12,7 @@ import { localProvider } from "../src/media/providers/local.provider.js";
 import { persistImageForOwner, deleteMediaAsset, retryMediaCleanup } from "../src/media/media.service.js";
 import { readMediaAsset } from "../src/media/delivery/media.delivery.service.js";
 import MenuItem from "../src/models/MenuItem.js";
-import { createMenuItem, updateMenuItem, readMenuItemImage } from "../src/services/menuItem.service.js";
+import { createMenuItem, getAvailableMenuItems, updateMenuItem, readMenuItemImage } from "../src/services/menuItem.service.js";
 import Room from "../src/models/Room.js";
 import { createRoom, addRoomImages, readRoomImage, removeRoomImage } from "../src/services/room.service.js";
 
@@ -150,6 +150,12 @@ describe("reusable local media foundation", () => {
 
     await updateMenuItem(item._id, { removeImage: true }, { actor: { id: creator._id } });
     expect(await MediaReference.countDocuments({ ownerType: "MenuItem", ownerId: item._id })).toBe(0);
+  });
+
+  it("keeps legacy embedded Menu Item image metadata visible when no shared reference exists", async () => {
+    const item = await MenuItem.create({ name: "Legacy menu image", category: "TEST", price: 10, image: { url: "https://res.cloudinary.com/example/image/upload/legacy-menu.jpg", publicId: "legacy-menu" } });
+    const listed = await getAvailableMenuItems();
+    expect(listed.find((entry) => String(entry._id) === String(item._id)).image).toMatchObject({ url: item.image.url, publicId: item.image.publicId });
   });
 
   it("creates Rooms with multiple shared-media images and supports add, retrieve, and remove", async () => {

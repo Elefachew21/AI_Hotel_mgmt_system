@@ -5,6 +5,7 @@ import Room from "../models/Room.js";
 import MediaReference from "../models/MediaReference.js";
 import { persistImageForOwner, deleteMediaAsset } from "../media/media.service.js";
 import { readMediaAsset } from "../media/delivery/media.delivery.service.js";
+import { deleteCloudinaryImage } from "../media/cloudinaryImage.service.js";
 import { calculateCharges, getPricingSettings } from "./pricing.service.js";
 
 const error = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
@@ -25,7 +26,7 @@ const findRoomType = (roomTypeId) => { id(roomTypeId, "Room type"); return popul
 const addImageDetails = async (roomTypes) => {
   const list = Array.isArray(roomTypes) ? roomTypes : [roomTypes];
   const ids = list.map((roomType) => roomType?._id).filter(Boolean);
-  const references = await MediaReference.find({ ownerType: "RoomType", ownerId: { $in: ids } })
+  const references = await MediaReference.find({ ownerType: "RoomType", purpose: "ROOM_TYPE_IMAGE", ownerId: { $in: ids } })
     .populate("mediaAsset", "_id processingStatus variants mimeType")
     .sort({ createdAt: -1 })
     .lean();
@@ -40,7 +41,12 @@ const addImageDetails = async (roomTypes) => {
       })),
     });
   }
-  return list.map((roomType) => ({ ...roomType, image: images.get(String(roomType._id)) || null }));
+  return list.map((roomType) => ({
+    ...roomType,
+    // Keep images written by the pre-shared-media implementation visible until
+    // they are replaced through the current upload flow.
+    image: images.get(String(roomType._id)) || (roomType.image?.url ? roomType.image : null),
+  }));
 };
 
 export const listRoomTypes = async ({ includeInactive = false } = {}) => addImageDetails(await populate(RoomType.find(includeInactive === "true" ? {} : { isActive: true }).sort({ name: 1 }).lean()));
@@ -72,7 +78,8 @@ export const addRoomTypeImage = async ({ roomTypeId, actorId, file }) => {
   id(roomTypeId, "Room type");
   const roomType = await RoomType.findById(roomTypeId).select("_id image");
   if (!roomType) throw error("Room type not found", 404);
-  const existing = await MediaReference.findOne({ ownerType: "RoomType", ownerId: roomType._id }).populate("mediaAsset", "_id");
+  const previousLegacyImage = roomType.image;
+  const existing = await MediaReference.findOne({ ownerType: "RoomType", purpose: "ROOM_TYPE_IMAGE", ownerId: roomType._id }).populate("mediaAsset", "_id");
   if (existing) {
     await MediaReference.deleteOne({ _id: existing._id });
     await deleteMediaAsset(existing.mediaAsset._id).catch(() => undefined);
@@ -80,17 +87,23 @@ export const addRoomTypeImage = async ({ roomTypeId, actorId, file }) => {
   await persistImageForOwner({ ...file, createdBy: actorId, ownerType: "RoomType", ownerId: roomType._id, purpose: "ROOM_TYPE_IMAGE" });
   roomType.image = null;
   await roomType.save();
+  if (previousLegacyImage?.publicId) await deleteCloudinaryImage(previousLegacyImage.publicId).catch(() => undefined);
   return (await addImageDetails([roomType.toObject()]))[0];
 };
 
 export const removeRoomTypeImage = async ({ roomTypeId, assetId = null }) => {
   const roomType = await RoomType.findById(roomTypeId).select("_id image");
   if (!roomType) throw error("Room type not found", 404);
-  const query = { ownerType: "RoomType", ownerId: roomType._id, ...(assetId ? { mediaAsset: assetId } : {}) };
+  const query = { ownerType: "RoomType", purpose: "ROOM_TYPE_IMAGE", ownerId: roomType._id, ...(assetId ? { mediaAsset: assetId } : {}) };
   const reference = await MediaReference.findOne(query).populate("mediaAsset", "_id");
-  if (!reference) throw error("Room type image not found", 404);
-  await MediaReference.deleteOne({ _id: reference._id });
-  await deleteMediaAsset(reference.mediaAsset._id);
+  if (reference) {
+    await MediaReference.deleteOne({ _id: reference._id });
+    await deleteMediaAsset(reference.mediaAsset._id);
+  } else if (roomType.image?.url) {
+    if (roomType.image.publicId) await deleteCloudinaryImage(roomType.image.publicId).catch(() => undefined);
+  } else {
+    throw error("Room type image not found", 404);
+  }
   roomType.image = null;
   await roomType.save();
   return (await addImageDetails([roomType.toObject()]))[0];
