@@ -15,6 +15,13 @@ const roomSchema = new mongoose.Schema(
             trim: true
         },
 
+        roomTypeRef: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "RoomType",
+            default: null,
+            index: true,
+        },
+
         floor: {
             type: Number,
             required: true,
@@ -47,11 +54,27 @@ const roomSchema = new mongoose.Schema(
             default: "AVAILABLE"
         },
         assignedHousekeeper: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "User",
-    default: null,
-    index: true
-},
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null,
+            index: true
+        },
+
+        maintenanceRequest: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "MaintenanceRequest",
+            default: null,
+            index: true
+        },
+
+        // Incremented inside reservation-allocation transactions to serialize
+        // overlapping booking checks for this room.
+        bookingVersion: {
+            type: Number,
+            required: true,
+            default: 0,
+            min: 0,
+        },
 
         description: {
             type: String,

@@ -4,15 +4,21 @@ import {
   createTable,
   getTables,
   updateTable,
+  regenerateTableToken,
   createMenu,
   getMenus,
   updateMenu,
-  updateAvailability
+  updateAvailability,
+  updateRecipe,
+  chargeOrderToFolio,
+  menuImage,
 } from "../controllers/restaurantManagement.controller.js";
+import { assignRestaurantWaiter, listRestaurantAssignments, listRestaurantWaiters } from "../controllers/restaurantWorkflow.controller.js";
 import { validateParams } from "../middleware/validateParams.js";
 import {authenticate} from "../middleware/authenticate.js";
-import {authorize} from "../middleware/authorize.js";
+import {authorizePermission} from "../middleware/authorize.js";
 import { validate } from "../middleware/validate.js";
+import { parseMenuImage } from "../middleware/menuUpload.js";
 
 import {
   createRestaurantTableSchema,
@@ -21,18 +27,25 @@ import {
   createMenuItemSchema,
   updateMenuItemSchema,
   menuItemParamsSchema,
-  menuAvailabilitySchema
+  menuAvailabilitySchema,
+  restaurantOrderParamsSchema,
+  chargeRestaurantOrderSchema,
+  recipeUpdateSchema,
 } from "../utils/validation/restaurant.validation.js";
 
 const router = express.Router();
 
-const managers = authorize(
-  "SUPER_ADMIN",
-  "MANAGER"
+router.post(
+  "/orders/:orderId/charge-to-folio",
+  authenticate,
+  authorizePermission("payments:create"),
+  validateParams(restaurantOrderParamsSchema),
+  validate(chargeRestaurantOrderSchema),
+  chargeOrderToFolio,
 );
 
 router.use(authenticate);
-router.use(managers);
+router.use(authorizePermission("restaurant:manage"));
 
 router.post(
   "/tables",
@@ -52,8 +65,15 @@ router.patch(
   updateTable
 );
 
+router.post("/tables/:id/regenerate-token", validateParams(tableParamsSchema), regenerateTableToken);
+
+router.get("/waiter-assignments", listRestaurantAssignments);
+router.get("/waiters", listRestaurantWaiters);
+router.post("/tables/:tableId/waiter", assignRestaurantWaiter);
+
 router.post(
   "/menu-items",
+  parseMenuImage,
   validate(createMenuItemSchema),
   createMenu
 );
@@ -66,9 +86,13 @@ router.get(
 router.patch(
   "/menu-items/:id",
   validateParams(menuItemParamsSchema),
+  parseMenuImage,
   validate(updateMenuItemSchema),
   updateMenu
 );
+
+router.get("/menu-items/:id/images/:assetId/:variant", menuImage);
+router.get("/menu-items/:id/images/:assetId", menuImage);
 
 router.patch(
   "/menu-items/:id/availability",
@@ -76,5 +100,6 @@ router.patch(
   validate(menuAvailabilitySchema),
   updateAvailability
 );
+router.patch("/menu-items/:id/recipe", validateParams(menuItemParamsSchema), validate(recipeUpdateSchema), updateRecipe);
 
 export default router;

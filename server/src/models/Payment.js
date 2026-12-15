@@ -5,9 +5,10 @@ const paymentSchema = new mongoose.Schema(
     folio: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Folio",
-      required: true,
+      required: false,
       index: true
     },
+    restaurantBill: { type: mongoose.Schema.Types.ObjectId, ref: "RestaurantBill", default: null, index: true },
 
     amount: {
       type: Number,
@@ -22,6 +23,7 @@ const paymentSchema = new mongoose.Schema(
         "CARD",
         "TELEBIRR",
         "CHAPA",
+        "CBE_TRANSFER",
         "BANK_TRANSFER",
         "OTHER"
       ],
@@ -35,7 +37,8 @@ const paymentSchema = new mongoose.Schema(
         "PENDING",
         "COMPLETED",
         "FAILED",
-        "REFUNDED"
+        "REFUNDED",
+        "REJECTED"
       ],
       default: "COMPLETED",
       index: true
@@ -58,6 +61,10 @@ const paymentSchema = new mongoose.Schema(
       ref: "User",
       default: null
     },
+    verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    verifiedAt: { type: Date, default: null },
+    rejectionReason: { type: String, trim: true, maxlength: 500, default: null },
+    proofReference: { type: String, trim: true, maxlength: 500, default: null },
 
     notes: {
       type: String,
@@ -78,6 +85,7 @@ paymentSchema.index({
   folio: 1,
   createdAt: -1
 });
+paymentSchema.index({ restaurantBill: 1, transactionReference: 1 }, { unique: true, sparse: true });
 paymentSchema.index(
   { idempotencyScope: 1, idempotencyKeyHash: 1 },
   { unique: true, partialFilterExpression: { idempotencyKeyHash: { $type: "string" } } },

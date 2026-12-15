@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import User from "../models/User.js";
 import { recordAuditEvent } from "./auditLog.service.js";
+import { invalidateUsersSockets } from "../realtime/socket.registry.js";
 
 import Role from "../models/Role.js";
 import Permission from "../models/Permission.js";
@@ -131,6 +132,19 @@ const enforceDelegationPolicy = async (actor, permissions, session = null) => {
       403,
     );
   }
+};
+
+const enforceDelegationChange = async (actor, previousPermissions, nextPermissions, session = null) => {
+  if (actor.roleRef.name === "SUPER_ADMIN") return;
+  let query = DelegationPolicy.findOne({ actorRole: actor.roleRef._id, isActive: true }).populate({ path: "delegablePermissions", select: "key isActive" });
+  if (session) query = query.session(session);
+  const policy = await query;
+  if (!policy) throw createError("No active delegation policy exists for your role", 403);
+  const allowed = new Set(policy.delegablePermissions.filter((permission) => permission.isActive).map((permission) => permission.key));
+  const previous = new Set(previousPermissions.map((permission) => permission.key));
+  const next = new Set(nextPermissions.map((permission) => permission.key));
+  const unauthorizedChanges = [...new Set([...previous].filter((key) => !next.has(key)).concat([...next].filter((key) => !previous.has(key))))].filter((key) => !allowed.has(key));
+  if (unauthorizedChanges.length) throw createError(`You cannot change these permissions: ${unauthorizedChanges.join(", ")}`, 403);
 };
 
 const validateRoleName = (name) => {
@@ -294,7 +308,7 @@ const updateRolePermissions = async ({
 
     const permissions = await getActivePermissions(permissionIds, session);
 
-    await enforceDelegationPolicy(actor, permissions, session);
+    await enforceDelegationChange(actor, previousPermissions, permissions, session);
 
     const previousKeys = new Set(
       previousPermissions.map((permission) => permission.key),
@@ -337,7 +351,30 @@ const updateRolePermissions = async ({
 
   await updatedRole.populate("updatedBy", "username firstName lastName email");
 
+  const affectedUsers = await User.find({ roleRef: updatedRole._id }).select("_id");
+  invalidateUsersSockets(affectedUsers.map((user) => user._id));
+
   return updatedRole;
+};
+
+const updateRoleDetails = async ({ actorId, roleId, name, displayName, description = "", requestId = null }) => {
+  if (!mongoose.isValidObjectId(roleId)) throw createError("Invalid role ID", 400);
+  const updatedRole = await mongoose.connection.transaction(async (session) => {
+    const actor = await getActiveActor(actorId, session);
+    requirePermission(actor, "roles:update");
+    const role = await Role.findById(roleId).session(session);
+    if (!role) throw createError("Role not found", 404);
+    if (role.isSystemRole) throw createError("System roles cannot be renamed or edited", 403);
+    const normalizedName = validateRoleName(name);
+    if (normalizedName !== role.name && await Role.exists({ name: normalizedName }).session(session)) throw createError("A role with this name already exists", 409);
+    if (typeof displayName !== "string" || !displayName.trim()) throw createError("Role displayName is required", 400);
+    const previous = { name: role.name, displayName: role.displayName, description: role.description || "" };
+    role.name = normalizedName; role.displayName = displayName.trim(); role.description = typeof description === "string" ? description.trim() : ""; role.updatedBy = actor._id;
+    await role.save({ session });
+    await recordAuditEvent({ actor: actor._id, actorRole: actor.roleRef.name, action: "roles.details_updated", resourceType: "Role", resourceId: role._id, outcome: "SUCCESS", requestId, details: { previous, name: role.name, displayName: role.displayName }, session });
+    return role;
+  });
+  const affectedUsers = await User.find({ roleRef: updatedRole._id }).select("_id"); invalidateUsersSockets(affectedUsers.map((user) => user._id)); return updatedRole;
 };
 
 const listRoles = async ({ actorId }) => {
@@ -397,7 +434,7 @@ const updateRoleStatus = async ({
     throw createError("isActive must be a boolean", 400);
   }
 
-  return mongoose.connection.transaction(async (session) => {
+  const updatedRole = await mongoose.connection.transaction(async (session) => {
     const actor = await getActiveActor(actorId, session);
 
     requirePermission(actor, "roles:update");
@@ -456,11 +493,16 @@ const updateRoleStatus = async ({
 
     return role;
   });
+
+  const affectedUsers = await User.find({ roleRef: updatedRole._id }).select("_id");
+  invalidateUsersSockets(affectedUsers.map((user) => user._id));
+  return updatedRole;
 };
 
 export {
   createRole,
   updateRolePermissions,
+  updateRoleDetails,
   listRoles,
   getRoleById,
   updateRoleStatus,

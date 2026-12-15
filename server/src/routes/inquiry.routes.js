@@ -1,0 +1,16 @@
+import express from "express";
+import { authenticate } from "../middleware/authenticate.js";
+import { authorizePermission } from "../middleware/authorize.js";
+import * as controller from "../controllers/inquiry.controller.js";
+import { publicInquiryLimiter } from "../middleware/authRateLimit.js";
+const router = express.Router();
+router.get("/contact", controller.contact);
+router.post("/", publicInquiryLimiter, controller.create);
+router.get("/public/:reference", publicInquiryLimiter, controller.guestDetail);
+router.post("/public/:reference/replies", publicInquiryLimiter, controller.guestReply);
+router.get("/", authenticate, authorizePermission("inquiries:read"), controller.list);
+router.get("/:id", authenticate, authorizePermission("inquiries:read"), controller.detail);
+router.post("/:id/replies", authenticate, authorizePermission("inquiries:update"), controller.reply);
+router.post("/:id/notes", authenticate, authorizePermission("inquiries:update"), controller.note);
+router.patch("/:id", authenticate, authorizePermission("inquiries:update"), controller.update);
+export default router;

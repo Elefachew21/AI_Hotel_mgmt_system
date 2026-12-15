@@ -5,11 +5,13 @@ import {
   createRoleController,
   listRolesController,
   getRoleController,
+  listPermissionsController,
   updateRolePermissionsController,
+  updateRoleDetailsController,
   updateRoleStatusController,
 } from "../controllers/role.controller.js";
 
-import { saveDelegationPolicyController } from "../controllers/delegationPolicy.controller.js";
+import { getCurrentDelegationPolicyController, listDelegationPoliciesController, saveDelegationPolicyController } from "../controllers/delegationPolicy.controller.js";
 
 const router = express.Router();
 router.post(
@@ -26,12 +28,22 @@ router.patch(
   authorizePermission("roles:update"),
   updateRolePermissionsController,
 );
+router.patch("/:id/details", authenticate, authorizePermission("roles:update"), updateRoleDetailsController);
 
 router.put(
   "/delegation-policies",
   authenticate,
   authorizePermission("roles:manage-permissions"),
   saveDelegationPolicyController,
+);
+router.get("/delegation-policies", authenticate, authorizePermission("roles:manage-permissions"), listDelegationPoliciesController);
+router.get("/delegation-policies/current", authenticate, authorizePermission("roles:manage-permissions"), getCurrentDelegationPolicyController);
+
+router.get(
+  "/permissions/catalog",
+  authenticate,
+  authorizePermission("roles:read"),
+  listPermissionsController,
 );
 
 router.get(

@@ -176,4 +176,22 @@ const saveDelegationPolicy = async ({
   });
 };
 
-export { saveDelegationPolicy };
+const listDelegationPolicies = async (actorId) => {
+  await verifySuperAdmin(actorId);
+  return DelegationPolicy.find()
+    .populate("actorRole", "name displayName isActive")
+    .populate("delegablePermissions", "key name module description isActive")
+    .populate("createdBy", "username firstName lastName")
+    .populate("updatedBy", "username firstName lastName")
+    .sort({ createdAt: -1 });
+};
+
+const getDelegationPolicyForActor = async (actorId) => {
+  if (!mongoose.isValidObjectId(actorId)) throw createError("Invalid actor ID", 401);
+  const actor = await User.findById(actorId).select("status roleRef").populate("roleRef", "name isActive");
+  if (!actor || actor.status !== "ACTIVE" || !actor.roleRef?.isActive) throw createError("An active user with an active role is required", 403);
+  if (actor.roleRef.name === "SUPER_ADMIN") return null;
+  return DelegationPolicy.findOne({ actorRole: actor.roleRef._id, isActive: true }).populate("delegablePermissions", "key name module description isActive");
+};
+
+export { saveDelegationPolicy, listDelegationPolicies, getDelegationPolicyForActor };

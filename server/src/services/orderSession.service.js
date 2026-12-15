@@ -39,6 +39,11 @@ export const createOrderSession = async (publicToken, idempotency = null) => {
     throw error;
   }
 
+  const activeSession = await OrderSession.findOne({ table: table._id, status: "ACTIVE", expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 });
+  if (activeSession) {
+    return { sessionToken: activeSession.sessionToken, expiresAt: activeSession.expiresAt, table: { id: table._id, tableNumber: table.tableNumber } };
+  }
+
   const expiresAt = new Date(
     Date.now() + SESSION_DURATION_MINUTES * 60 * 1000
   );

@@ -2,14 +2,21 @@ import {
   createRestaurantTable,
   getRestaurantTables,
   updateRestaurantTable
+  ,regenerateRestaurantTableToken
 } from "../services/restaurantTable.service.js";
 
 import {
   createMenuItem,
   getAllMenuItems,
   updateMenuItem,
-  setMenuItemAvailability
+  setMenuItemAvailability,
+  readMenuItemImage,
+  updateMenuItemRecipe,
 } from "../services/menuItem.service.js";
+import { chargeRestaurantOrderToFolio } from "../services/restaurantBilling.service.js";
+import { executeIdempotently, toPlain } from "../services/idempotency.service.js";
+import { emitFeatureEvent } from "../realtime/feature.events.js";
+import { assertActivePermission } from "../services/permission.service.js";
 
 export const createTable = async (
   req,
@@ -69,6 +76,10 @@ export const updateTable = async (
   }
 };
 
+export const regenerateTableToken = async (req, res, next) => {
+  try { return res.json({ success: true, message: "Table QR token regenerated", data: { table: await regenerateRestaurantTableToken(req.params.id) } }); } catch (error) { next(error); }
+};
+
 export const createMenu = async (
   req,
   res,
@@ -76,7 +87,7 @@ export const createMenu = async (
 ) => {
   try {
     const menuItem = await createMenuItem(
-      req.body
+      { ...req.body, actor: req.user, file: req.menuFile }
     );
 
     return res.status(201).json({
@@ -114,7 +125,8 @@ export const updateMenu = async (
   try {
     const menuItem = await updateMenuItem(
       req.params.id,
-      req.body
+      req.body,
+      { actor: req.user, file: req.menuFile }
     );
 
     return res.status(200).json({
@@ -125,6 +137,17 @@ export const updateMenu = async (
   } catch (error) {
     next(error);
   }
+};
+
+export const menuImage = async (req, res, next) => {
+  try {
+    const result = await readMenuItemImage({
+      menuItemId: req.params.id,
+      assetId: req.params.assetId,
+      variant: req.params.variant || "ORIGINAL",
+    });
+    return res.type(result.variant.mimeType).send(result.buffer);
+  } catch (error) { return next(error); }
 };
 
 export const updateAvailability = async (
@@ -144,6 +167,63 @@ export const updateAvailability = async (
       message: "Menu item availability updated",
       data: { menuItem }
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateRecipe = async (req, res, next) => {
+  try { return res.json({ success: true, data: { menuItem: await updateMenuItemRecipe(req.params.id, req.body.recipe) } }); } catch (error) { next(error); }
+};
+
+export const chargeOrderToFolio = async (req, res, next) => {
+  try {
+    assertActivePermission(req.user, "payments:create");
+    const result = await executeIdempotently({
+      req,
+      operation: "restaurant.order.charge-to-folio",
+      payload: {
+        orderId: req.params.orderId,
+        reservationId: req.body.reservationId,
+      },
+      execute: async (idempotency) => {
+        const charged = await chargeRestaurantOrderToFolio({
+          actor: req.user,
+          orderId: req.params.orderId,
+          reservationId: req.body.reservationId,
+          requestId: req.id,
+        });
+        return {
+          statusCode: 200,
+          resourceId: charged.folioItem._id,
+          body: {
+            success: true,
+            message: "Restaurant order charged to folio successfully",
+            data: {
+              order: toPlain(charged.order),
+              folio: toPlain(charged.folio),
+              folioItem: toPlain(charged.folioItem),
+            },
+          },
+        };
+      },
+    });
+
+    if (!result.replay) {
+      emitFeatureEvent("restaurant", "order-charged", {
+        eventId: `restaurant-order:${req.params.orderId}:charged`,
+        resourceId: req.params.orderId,
+        occurredAt: new Date().toISOString(),
+        actorId: req.user.id,
+      });
+      emitFeatureEvent("folios", "charge-added", {
+        eventId: `restaurant-order:${req.params.orderId}:folio-charge`,
+        resourceId: result.resourceId,
+        occurredAt: new Date().toISOString(),
+        actorId: req.user.id,
+      });
+    }
+    return res.status(result.statusCode).json(result.body);
   } catch (error) {
     next(error);
   }

@@ -1,0 +1,28 @@
+import express from "express";
+import { authenticate } from "../middleware/authenticate.js";
+import { authorizePermission } from "../middleware/authorize.js";
+import { validate } from "../middleware/validate.js";
+import { parseInventoryImages } from "../middleware/inventoryUpload.js";
+import * as controller from "../controllers/inventory.controller.js";
+import { createItemSchema, updateItemSchema, supplierSchema, supplierUpdateSchema, receiptSchema, issueSchema, adjustmentSchema } from "../utils/validation/inventory.validation.js";
+
+const router = express.Router();
+router.use(authenticate);
+router.get("/movements", authorizePermission("inventory:movements:read"), controller.movements);
+router.get("/low-stock", authorizePermission("inventory:low-stock:read"), controller.lowStock);
+router.get("/suppliers", authorizePermission("inventory:suppliers:read"), controller.listSuppliers);
+router.post("/suppliers", authorizePermission("inventory:suppliers:create"), validate(supplierSchema), controller.createSupplier);
+router.get("/suppliers/:id", authorizePermission("inventory:suppliers:read"), controller.getSupplier);
+router.patch("/suppliers/:id", authorizePermission("inventory:suppliers:update"), validate(supplierUpdateSchema), controller.updateSupplier);
+router.post("/items", authorizePermission("inventory:items:create"), validate(createItemSchema), controller.createItem);
+router.get("/items", authorizePermission("inventory:items:read"), controller.listItems);
+router.get("/items/:id/movements", authorizePermission("inventory:movements:read"), controller.itemMovements);
+router.get("/items/:id/images/:assetId/:variant", authorizePermission("inventory:items:read"), controller.image);
+router.get("/items/:id/images/:assetId", authorizePermission("inventory:items:read"), controller.image);
+router.post("/items/:id/images", authorizePermission("inventory:items:update"), parseInventoryImages, controller.uploadImages);
+router.post("/items/:id/receipts", authorizePermission("inventory:receive"), validate(receiptSchema), controller.receive);
+router.post("/items/:id/issues", authorizePermission("inventory:issue"), validate(issueSchema), controller.issue);
+router.post("/items/:id/adjustments", authorizePermission("inventory:adjust"), validate(adjustmentSchema), controller.adjust);
+router.get("/items/:id", authorizePermission("inventory:items:read"), controller.getItem);
+router.patch("/items/:id", authorizePermission("inventory:items:update"), validate(updateItemSchema), controller.updateItem);
+export default router;

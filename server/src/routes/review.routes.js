@@ -1,0 +1,14 @@
+import express from "express";
+import { authenticate } from "../middleware/authenticate.js";
+import { authorizePermission } from "../middleware/authorize.js";
+import * as controller from "../controllers/review.controller.js";
+const router = express.Router();
+router.get("/public", controller.publicList);
+router.get("/mine", authenticate, controller.mine);
+router.post("/reservations/:reservationId", authenticate, controller.create);
+router.post("/restaurant-orders/:trackingToken", controller.createRestaurant);
+router.get("/", authenticate, authorizePermission("reviews:moderate"), controller.list);
+router.get("/insights", authenticate, authorizePermission("reviews:moderate"), controller.insights);
+router.post("/:id/analysis/retry", authenticate, authorizePermission("reviews:moderate"), controller.retryAnalysis);
+router.patch("/:id/moderate", authenticate, authorizePermission("reviews:moderate"), controller.moderate);
+export default router;

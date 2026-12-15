@@ -2,11 +2,15 @@ import mongoose from "mongoose";
 import Reservation from "../models/Reservation.js";
 import Room from "../models/Room.js";
 import { createFolioForReservation, addRoomCharge } from "./folio.service.js";
-export const checkInReservation = async (reservationId, userId) => {
+import { assertActivePermission } from "./permission.service.js";
+import { emitGroupReservationStatusEvent, synchronizeGroupReservationStatus } from "./groupReservation.lifecycle.service.js";
+export const checkInReservation = async ({ actor, reservationId }) => {
+    assertActivePermission(actor, "reservations:check-in");
     const session = await mongoose.startSession();
 
     try {
         let checkedInReservationId;
+        let groupStatusChange = null;
 
         await session.withTransaction(async () => {
             /*
@@ -35,6 +39,15 @@ export const checkInReservation = async (reservationId, userId) => {
                 throw error;
             }
 
+            const now = new Date();
+            if (now < reservation.checkInDate || now >= reservation.checkOutDate) {
+                const error = new Error(
+                    "Reservation cannot be checked in outside its permitted stay dates"
+                );
+                error.statusCode = 409;
+                throw error;
+            }
+
             /*
              * Atomically claim the room.
              *
@@ -45,7 +58,8 @@ export const checkInReservation = async (reservationId, userId) => {
                 {
                     _id: reservation.room,
                     isActive: true,
-                    status: "RESERVED"
+                    status: { $in: ["AVAILABLE", "RESERVED"] },
+                    maintenanceRequest: null
                     
                 },
                 {
@@ -101,22 +115,26 @@ export const checkInReservation = async (reservationId, userId) => {
 }
             reservation.status = "CHECKED_IN";
             reservation.checkedInAt = new Date();
-            reservation.checkedInBy = userId;
+            reservation.checkedInBy = actor.id;
 
             await reservation.save({
                 session
             });
             await createFolioForReservation(
   reservation._id,
-  userId,
+  actor.id,
   session
 );
 
 await addRoomCharge(
   reservation._id,
-  userId,
+  actor.id,
   session
 );
+
+            if (reservation.groupReservation) {
+                groupStatusChange = await synchronizeGroupReservationStatus({ groupId: reservation.groupReservation, session });
+            }
 
             checkedInReservationId = reservation._id;
         });
@@ -126,6 +144,7 @@ await addRoomCharge(
          *
          * Fetch the final representation after commit.
          */
+        if (groupStatusChange?.changed) emitGroupReservationStatusEvent({ groupId: groupStatusChange.group._id, status: groupStatusChange.group.status, actorId: actor.id });
         const updatedReservation = await Reservation.findById(
             checkedInReservationId
         )

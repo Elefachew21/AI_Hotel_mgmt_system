@@ -1,0 +1,21 @@
+import express from "express";
+import { authenticate } from "../middleware/authenticate.js";
+import { authorizePermission } from "../middleware/authorize.js";
+import { validate as validateBody } from "../middleware/validate.js";
+import { parseMaintenancePhotos, validateMaintenanceCreate } from "../middleware/maintenanceUpload.js";
+import { assignMaintenanceSchema, completeMaintenanceSchema, decisionMaintenanceSchema } from "../utils/validation/maintenance.validation.js";
+import * as controller from "../controllers/maintenance.controller.js";
+
+const router = express.Router();
+router.use(authenticate);
+router.get("/", authorizePermission("maintenance:read"), controller.list);
+router.get("/:id/photos/:photoKey/:variant", authorizePermission("maintenance:read"), controller.photo);
+router.get("/:id/photos/:photoKey", authorizePermission("maintenance:read"), controller.photo);
+router.get("/:id", authorizePermission("maintenance:read"), controller.detail);
+router.post("/", authorizePermission("maintenance:create"), parseMaintenancePhotos, validateMaintenanceCreate, controller.create);
+router.patch("/:id/assign", authorizePermission("maintenance:assign"), validateBody(assignMaintenanceSchema), controller.assign);
+router.patch("/:id/start", authorizePermission("maintenance:start"), controller.start);
+router.patch("/:id/complete", authorizePermission("maintenance:complete"), validateBody(completeMaintenanceSchema), controller.complete);
+router.patch("/:id/cancel", authorizePermission("maintenance:cancel"), controller.cancel);
+router.patch("/:id/management-decision", authorizePermission("maintenance:management-decision"), validateBody(decisionMaintenanceSchema), controller.managementDecision);
+export default router;

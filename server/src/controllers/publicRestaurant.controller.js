@@ -3,8 +3,9 @@ import {
 } from "../services/restaurantTable.service.js";
 
 import {
-  getAvailableMenuItems
+  getPublicMenuItems
 } from "../services/menuItem.service.js";
+import { readMenuItemImage } from "../services/menuItem.service.js";
 
 import {
   createOrderSession
@@ -17,6 +18,8 @@ import {
   executeIdempotently,
   toPlain,
 } from "../services/idempotency.service.js";
+import { getPublicOrder } from "../services/restaurantBill.service.js";
+import { getPublicPricingSettings } from "../services/operationalSettings.service.js";
 
 export const getPublicTable = async (req, res, next) => {
   try {
@@ -39,17 +42,29 @@ export const getPublicTable = async (req, res, next) => {
 
 export const getPublicMenu = async (req, res, next) => {
   try {
-    const menuItems = await getAvailableMenuItems();
+    const [menuItems, pricing] = await Promise.all([getPublicMenuItems(), getPublicPricingSettings()]);
 
     return res.status(200).json({
       success: true,
       data: {
-        menuItems
+        menuItems, pricing
       }
     });
   } catch (error) {
     next(error);
   }
+};
+
+export const getPublicMenuImage = async (req, res, next) => {
+  try {
+    const result = await readMenuItemImage({
+      menuItemId: req.params.id,
+      assetId: req.params.assetId,
+      variant: req.params.variant || "DISPLAY",
+      publicOnly: true,
+    });
+    return res.type(result.variant.mimeType).send(result.buffer);
+  } catch (error) { return next(error); }
 };
 
 export const startOrderSession = async (req, res, next) => {
@@ -90,7 +105,7 @@ export const submitFoodOrder = async (req, res, next) => {
           body: {
             success: true,
             message: "Food order submitted successfully",
-            data: { order: toPlain(order) },
+            data: { order: toPlain(order), trackingToken: order.trackingToken },
           },
         };
       },
@@ -101,3 +116,5 @@ export const submitFoodOrder = async (req, res, next) => {
     next(error);
   }
 };
+
+export const getPublicOrderStatus = async (req, res, next) => { try { return res.json({ success: true, data: { order: await getPublicOrder(req.params.token) } }); } catch (error) { next(error); } };

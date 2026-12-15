@@ -66,4 +66,16 @@ const sendPasswordResetEmail = async ({ email, code, expiresAt }) => {
   });
 };
 
-export { sendOtpEmail, sendPasswordResetEmail };
+const sendInquiryReplyEmail = async ({ email, reference, subject, body, link }) => {
+  const transporter = getEmailTransporter();
+  const sender = getSender();
+  await transporter.sendMail({
+    from: sender,
+    to: email,
+    subject: subject || `Reply to your Gethéva Hotel inquiry ${reference}`,
+    text: `${body}\n\nView and reply securely: ${link}`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto"><h2>Gethéva Hotel</h2><p>${body}</p><p><a href="${link}">View and reply to your inquiry</a></p></div>`,
+  });
+};
+
+export { sendOtpEmail, sendPasswordResetEmail, sendInquiryReplyEmail };

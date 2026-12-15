@@ -13,6 +13,12 @@ const auditLogSchema = new mongoose.Schema(
       trim: true,
       default: null,
     },
+    actorSnapshot: {
+      firstName: { type: String, trim: true, default: null },
+      lastName: { type: String, trim: true, default: null },
+      email: { type: String, trim: true, lowercase: true, default: null },
+      role: { type: String, trim: true, default: null },
+    },
     action: {
       type: String,
       required: true,

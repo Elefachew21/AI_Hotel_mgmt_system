@@ -6,6 +6,10 @@ import MenuItem from "../models/MenuItem.js";
 import { generateOrderNumber } from "./sequence.service.js";
 import {createKitchenOrderTicket, getKitchenOrderTicketById} from "./kitchenOrderTicket.service.js";
 import { emitKotCreated } from "../realtime/kitchen.events.js";
+import crypto from "crypto";
+import { getOrCreateBill } from "./restaurantBill.service.js";
+import { reserveRecipeIngredients } from "./restaurantInventory.service.js";
+import { calculateCharges, getPricingSettings } from "./pricing.service.js";
 
 export const createFoodOrder = async ({
   sessionToken,
@@ -47,7 +51,7 @@ export const createFoodOrder = async ({
 
   try {
     let createdOrder;
-let createdKot;
+    let createdKot;
     await dbSession.withTransaction(async () => {
       const menuItemIds = items.map((item) => item.menuItemId);
 
@@ -111,6 +115,7 @@ let createdKot;
         };
       });
 
+      const charges = calculateCharges(totalAmount, await getPricingSettings(dbSession));
       const [order] = await FoodOrder.create(
         [
           {
@@ -118,11 +123,18 @@ let createdKot;
             table: orderSession.table,
             session: orderSession._id,
             status: "PENDING",
-            totalAmount,
-            customerNotes: customerNotes?.trim() || null
-            ,idempotencyScope: idempotency?.scope ?? null
-            ,idempotencyKeyHash: idempotency?.keyHash ?? null
-            ,idempotencyRequestHash: idempotency?.requestHash ?? null
+            totalAmount: charges.totalAmount,
+            baseAmount: charges.baseAmount,
+            taxAmount: charges.taxAmount,
+            serviceChargeAmount: charges.serviceChargeAmount,
+            pricingTaxRate: charges.taxRate,
+            pricingServiceChargeRate: charges.serviceChargeRate,
+            pricingCurrency: charges.currency,
+            customerNotes: customerNotes?.trim() || null,
+            trackingToken: crypto.randomBytes(32).toString("hex"),
+            idempotencyScope: idempotency?.scope ?? null,
+            idempotencyKeyHash: idempotency?.keyHash ?? null,
+            idempotencyRequestHash: idempotency?.requestHash ?? null,
           }
         ],
         { session: dbSession }
@@ -137,12 +149,14 @@ let createdKot;
         orderItemsToCreate,
         { session: dbSession }
       );
-   createdKot=   await createKitchenOrderTicket({
+      const bill = await getOrCreateBill({ sessionId: orderSession._id, tableId: orderSession.table, session: dbSession });
+      order.bill = bill._id;
+      await order.save({ session: dbSession });
+      await reserveRecipeIngredients({ menuItems, order, orderItems, session: dbSession });
+      createdKot = await createKitchenOrderTicket({
     foodOrderId: order._id,
      dbSession
 });
-      orderSession.status = "COMPLETED";
-      await orderSession.save({ session: dbSession });
 
       createdOrder = order;
     });
@@ -152,6 +166,7 @@ let createdKot;
 
 
     return FoodOrder.findById(createdOrder._id)
+      .select("+trackingToken")
       .populate("table", "tableNumber")
       .lean();
   } catch (error) {

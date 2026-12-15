@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import crypto from "crypto";
 
 const foodOrderSchema = new mongoose.Schema(
   {
@@ -21,6 +22,22 @@ const foodOrderSchema = new mongoose.Schema(
       ref: "OrderSession",
       required: true,
       index: true
+    },
+
+    bill: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "RestaurantBill",
+      default: null,
+      index: true,
+    },
+
+    trackingToken: {
+      type: String,
+      required: true,
+      unique: true,
+      index: true,
+      select: false,
+      default: () => crypto.randomBytes(32).toString("hex"),
     },
 
     folio: {
@@ -49,6 +66,12 @@ const foodOrderSchema = new mongoose.Schema(
       required: true,
       min: 0
     },
+    baseAmount: { type: Number, min: 0, default: null },
+    taxAmount: { type: Number, min: 0, default: 0 },
+    serviceChargeAmount: { type: Number, min: 0, default: 0 },
+    pricingTaxRate: { type: Number, min: 0, max: 100, default: 0 },
+    pricingServiceChargeRate: { type: Number, min: 0, max: 100, default: 0 },
+    pricingCurrency: { type: String, default: "ETB" },
 
     customerNotes: {
       type: String,

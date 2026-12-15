@@ -1,4 +1,7 @@
-import { saveDelegationPolicy } from "../services/delegationPolicy.service.js";
+import { getDelegationPolicyForActor, listDelegationPolicies, saveDelegationPolicy } from "../services/delegationPolicy.service.js";
+
+const listDelegationPoliciesController = async (req, res, next) => { try { return res.json({ success: true, data: await listDelegationPolicies(req.user.id || req.user._id) }); } catch (error) { return next(error); } };
+const getCurrentDelegationPolicyController = async (req, res, next) => { try { return res.json({ success: true, data: await getDelegationPolicyForActor(req.user.id || req.user._id) }); } catch (error) { return next(error); } };
 
 const saveDelegationPolicyController = async (req, res, next) => {
   try {
@@ -21,4 +24,4 @@ const saveDelegationPolicyController = async (req, res, next) => {
   }
 };
 
-export { saveDelegationPolicyController };
+export { saveDelegationPolicyController, listDelegationPoliciesController, getCurrentDelegationPolicyController };

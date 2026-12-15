@@ -4,7 +4,9 @@ import {
   listRoles,
   getRoleById,
   updateRoleStatus,
+  updateRoleDetails,
 } from "../services/role.service.js";
+import Permission from "../models/Permission.js";
 
 const createRoleController = async (req, res, next) => {
   try {
@@ -47,6 +49,9 @@ const updateRolePermissionsController = async (req, res, next) => {
     next(error);
   }
 };
+const updateRoleDetailsController = async (req, res, next) => {
+  try { const role = await updateRoleDetails({ actorId: req.user.id || req.user._id, roleId: req.params.id, name: req.body.name, displayName: req.body.displayName, description: req.body.description, requestId: req.id ?? null }); return res.status(200).json({ message: "Role details updated successfully", data: role }); } catch (error) { next(error); }
+};
 const listRolesController = async (req, res, next) => {
   try {
     const roles = await listRoles({ actorId: req.user.id || req.user._id });
@@ -65,6 +70,18 @@ const getRoleController = async (req, res, next) => {
     return res.status(200).json({
       data: role,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const listPermissionsController = async (req, res, next) => {
+  try {
+    const permissions = await Permission.find({ isActive: true })
+      .select("key name module description")
+      .sort({ module: 1, name: 1 })
+      .lean();
+    return res.status(200).json({ count: permissions.length, data: permissions });
   } catch (error) {
     next(error);
   }
@@ -93,7 +110,9 @@ const updateRoleStatusController = async (req, res, next) => {
 export {
   createRoleController,
   updateRolePermissionsController,
+  updateRoleDetailsController,
   listRolesController,
   getRoleController,
+  listPermissionsController,
   updateRoleStatusController,
 };

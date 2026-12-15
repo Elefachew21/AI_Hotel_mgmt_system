@@ -1,12 +1,22 @@
 import mongoose from "mongoose";
 import Reservation from "../models/Reservation.js";
 import Room from "../models/Room.js";
+import {
+  acquireRoomBookingLock,
+  expirePendingReservations,
+  findOverlappingBlockingReservation,
+} from "./reservation.service.js";
+import { assertActivePermission } from "./permission.service.js";
+import { emitGroupReservationStatusEvent, synchronizeGroupReservationStatus } from "./groupReservation.lifecycle.service.js";
 
-export const confirmReservation = async (reservationId, userId) => {
+export const confirmReservation = async ({ actor, reservationId }) => {
+  assertActivePermission(actor, "reservations:confirm");
   const session = await mongoose.startSession();
 
   try {
     let confirmedReservationId;
+    let holdExpired = false;
+    let groupStatusChange = null;
 
     await session.withTransaction(async () => {
       /*
@@ -21,9 +31,7 @@ export const confirmReservation = async (reservationId, userId) => {
         throw error;
       }
 
-      /*
-       * 2. Only PENDING reservations can be confirmed.
-       */
+      /* Only PENDING reservations can be confirmed. */
       if (reservation.status !== "PENDING") {
         const error = new Error(
           `Reservation cannot be confirmed from ${reservation.status} status`
@@ -33,61 +41,71 @@ export const confirmReservation = async (reservationId, userId) => {
         throw error;
       }
 
-      /*
-       * 3. Atomically reserve the room.
-       *
-       * We only accept AVAILABLE here.
-       * This prevents two concurrent confirmations
-       * from reserving the same room.
-       */
-      const updatedRoom = await Room.findOneAndUpdate(
-        {
-          _id: reservation.room,
-          isActive: true,
-          status: "AVAILABLE"
-        },
-        {
-          $set: {
-            status: "RESERVED"
-          }
-        },
-        {
-          new: true,
-          session
-        }
-      );
-
-      if (!updatedRoom) {
-        const roomExists = await Room.exists({
-          _id: reservation.room
-        }).session(session);
-
-        if (!roomExists) {
-          const error = new Error(
-            "The room assigned to this reservation was not found"
-          );
-
-          error.statusCode = 404;
-          throw error;
-        }
-
-        const error = new Error(
-          "The assigned room is no longer available for reservation confirmation"
-        );
-
+      const room = await acquireRoomBookingLock(reservation.room, session);
+      if (room.status === "OUT_OF_SERVICE" || room.maintenanceRequest) {
+        const error = new Error("The assigned room is not available for reservation confirmation");
         error.statusCode = 409;
         throw error;
       }
 
-      /*
-       * 4. Change reservation state.
-       */
-      reservation.status = "CONFIRMED";
+      const now = new Date();
+      const holdExpiry = reservation.holdExpiresAt?.getTime?.();
+      if (!Number.isFinite(holdExpiry)) {
+        const error = new Error("Reservation hold is missing or invalid and requires recovery");
+        error.statusCode = 409;
+        throw error;
+      }
 
-      await reservation.save({ session });
+      if (holdExpiry <= now.getTime()) {
+        reservation.status = "EXPIRED";
+        await reservation.save({ session });
+        holdExpired = true;
+      } else {
+        await expirePendingReservations({ roomId: reservation.room, now, session });
+        const overlappingReservation = await findOverlappingBlockingReservation({
+          roomId: reservation.room,
+          checkInDate: reservation.checkInDate,
+          checkOutDate: reservation.checkOutDate,
+          now,
+          excludeId: reservation._id,
+          session,
+        });
+        if (overlappingReservation) {
+          const error = new Error("Room is already reserved for the selected Dates");
+          error.statusCode = 409;
+          throw error;
+        }
 
-      confirmedReservationId = reservation._id;
+        // RESERVED represents a currently allocated room state. Keep an
+        // existing operational state for future bookings, and only preserve
+        // the legacy AVAILABLE -> RESERVED transition when appropriate.
+        if (room.status === "AVAILABLE") {
+          const updatedRoom = await Room.findOneAndUpdate(
+            { _id: room._id, bookingVersion: room.bookingVersion },
+            { $set: { status: "RESERVED" } },
+            { new: true, session },
+          );
+          if (!updatedRoom) {
+            const error = new Error("The room changed during reservation confirmation");
+            error.statusCode = 409;
+            throw error;
+          }
+        }
+
+        reservation.status = "CONFIRMED";
+        await reservation.save({ session });
+        if (reservation.groupReservation) {
+          groupStatusChange = await synchronizeGroupReservationStatus({ groupId: reservation.groupReservation, session });
+        }
+        confirmedReservationId = reservation._id;
+      }
     });
+
+    if (holdExpired) {
+      const error = new Error("The reservation hold has expired");
+      error.statusCode = 409;
+      throw error;
+    }
 
     /*
      * 5. Read the final document after the transaction.
@@ -95,6 +113,7 @@ export const confirmReservation = async (reservationId, userId) => {
      * This keeps the transaction focused on writes
      * and gives the API a useful populated response.
      */
+    if (groupStatusChange?.changed) emitGroupReservationStatusEvent({ groupId: groupStatusChange.group._id, status: groupStatusChange.group.status, actorId: actor.id });
     return await Reservation.findById(confirmedReservationId)
       .populate("customer")
       .populate("room");

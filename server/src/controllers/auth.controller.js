@@ -300,6 +300,48 @@ const refresh = async (req, res, next) => {
   }
 };
 
+const me = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id)
+      .select("firstName lastName email phone status roleRef")
+      .populate({
+        path: "roleRef",
+        select: "name isActive permissions",
+        populate: { path: "permissions", select: "key isActive" },
+      });
+
+    if (!user || user.status !== "ACTIVE" || !user.roleRef?.isActive) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired token",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        user: {
+          id: user._id,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          email: user.email,
+          phone: user.phone,
+          status: user.status,
+        },
+        role: {
+          id: user.roleRef._id,
+          name: user.roleRef.name,
+        },
+        permissions: user.roleRef.permissions
+          .filter((permission) => permission.isActive)
+          .map((permission) => permission.key),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export {
   register,
   login,
@@ -310,4 +352,5 @@ export {
   forgotPassword,
   resetPasswordController,
   refresh,
+  me,
 };

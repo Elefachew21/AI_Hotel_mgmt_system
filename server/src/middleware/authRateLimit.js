@@ -47,6 +47,11 @@ const resendVerificationLimiter = createAuthLimiter({
   limit: 3,
   message: "Too many verification requests. Please try again later.",
 });
+const publicInquiryLimiter = createAuthLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  message: "Too many inquiries from this address. Please try again later.",
+});
 export {
   verifyEmailLimiter,
   resendVerificationLimiter,
@@ -54,4 +59,5 @@ export {
   resetPasswordLimiter,
   loginLimiter,
   registerLimiter,
+  publicInquiryLimiter,
 };

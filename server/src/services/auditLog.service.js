@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import AuditLog from "../models/AuditLog.js";
 import logger from "../config/logger.js";
+import User from "../models/User.js";
 // Sensitive fields must never be stored in audit details.
 const sensitiveKeyPattern =
   /password|token|secret|authorization|cookie|card|cvv|otp|verification|reset|smtp|privateKey|apiKey/i;
@@ -74,12 +75,16 @@ const recordAuditEvent = async ({
 }) => {
   try {
     const safeDetails = sanitizeDetails(details) ?? {};
+    const actorSnapshot = actor
+      ? await User.findById(actor).select("firstName lastName email role").session(session || null).lean()
+      : null;
 
     const [record] = await AuditLog.create(
       [
         {
           actor,
           actorRole,
+          actorSnapshot: actorSnapshot ? { firstName: actorSnapshot.firstName, lastName: actorSnapshot.lastName, email: actorSnapshot.email, role: actorRole || actorSnapshot.role } : undefined,
           action,
           resourceType,
           resourceId: resourceId === null ? null : String(resourceId),
@@ -108,3 +113,23 @@ const recordAuditEvent = async ({
 };
 
 export { recordAuditEvent };
+
+export const listAuditEvents = async ({ page = 1, limit = 25, action = "", resourceType = "", outcome = "", actor = "" } = {}) => {
+  const currentPage = Math.max(Number.parseInt(page, 10) || 1, 1);
+  const pageSize = Math.min(Math.max(Number.parseInt(limit, 10) || 25, 1), 100);
+  const filter = {};
+  if (action) filter.action = String(action).trim().slice(0, 120);
+  if (resourceType) filter.resourceType = String(resourceType).trim().slice(0, 80);
+  if (outcome) {
+    const normalized = String(outcome).trim().toUpperCase();
+    if (!["SUCCESS", "FAILURE"].includes(normalized)) throw Object.assign(new Error("Audit outcome is invalid"), { statusCode: 400 });
+    filter.outcome = normalized;
+  }
+  if (actor && mongoose.isValidObjectId(actor)) filter.actor = actor;
+  else if (actor) throw Object.assign(new Error("Audit actor is invalid"), { statusCode: 400 });
+  const [events, total] = await Promise.all([
+    AuditLog.find(filter).populate("actor", "firstName lastName email").sort({ createdAt: -1, _id: -1 }).skip((currentPage - 1) * pageSize).limit(pageSize).lean(),
+    AuditLog.countDocuments(filter),
+  ]);
+  return { events, pagination: { currentPage, pageSize, total, totalPages: Math.ceil(total / pageSize), hasNextPage: currentPage * pageSize < total, hasPreviousPage: currentPage > 1 } };
+};

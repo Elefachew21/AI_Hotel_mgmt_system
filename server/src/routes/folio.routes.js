@@ -1,7 +1,7 @@
 import express from "express";
 
 import { authenticate } from "../middleware/authenticate.js";
-import { authorize } from "../middleware/authorize.js";
+import { authorizePermission } from "../middleware/authorize.js";
 import { validateParams } from "../middleware/validateParams.js";
 
 import { getFolio } from "../controllers/folio.controller.js";
@@ -17,12 +17,7 @@ const router = express.Router();
 router.get(
   "/reservation/:reservationId",
   authenticate,
-  authorize(
-    "SUPER_ADMIN",
-    "MANAGER",
-    "RECEPTIONIST",
-    "CASHIER"
-  ),
+  authorizePermission("folios:read"),
   validateParams(reservationFolioParamsSchema),
   getFolio
 );
@@ -30,11 +25,7 @@ router.get(
 router.post(
   "/:id/close",
   authenticate,
-  authorize(
-    "SUPER_ADMIN",
-    "MANAGER",
-    "CASHIER"
-  ),
+  authorizePermission("folios:close"),
   validateParams(folioParamsSchema),
   close
 );

@@ -14,12 +14,30 @@ import kitchenOrderTicketRoutes from "./routes/kitchenOrderTicket.routes.js";
 import housekeepingTaskRoutes from "./routes/housekeeping.routes.js";
 import roleRoutes from "./routes/role.routes.js";
 import staffCreationPolicyRoutes from "./routes/staffCreationPolicy.routes.js";
+import notificationRoutes from "./routes/notification.routes.js";
+import maintenanceRoutes from "./routes/maintenance.routes.js";
+import inventoryRoutes from "./routes/inventory.routes.js";
+import chapaRoutes from "./routes/chapa.routes.js";
+import groupReservationRoutes from "./routes/groupReservation.routes.js";
+import { roomTypeRouter, bedTypeRouter } from "./routes/roomType.routes.js";
+import publicRoomTypeRoutes from "./routes/publicRoomType.routes.js";
+import dashboardRoutes from "./routes/dashboard.routes.js";
+  import auditLogRoutes from "./routes/auditLog.routes.js";
+import guestReservationRoutes from "./routes/guestReservation.routes.js";
+import contentRoutes from "./routes/content.routes.js";
+import publicContentRoutes from "./routes/publicContent.routes.js";
+import operationalSettingsRoutes from "./routes/operationalSettings.routes.js";
+import publicPricingRoutes from "./routes/publicPricing.routes.js";
+import inquiryRoutes from "./routes/inquiry.routes.js";
+import reviewRoutes from "./routes/review.routes.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 const app = express();
 app.use(helmet());
 app.use(cors());
 app.use(requestLogger);
+// Mounted before the global JSON parser so the webhook receives the exact raw bytes.
+app.use("/api/payments/chapa", chapaRoutes);
 app.use(express.json());
 // Routes for authentication and Authorization
 app.use("/api/auth", authRoutes);
@@ -36,8 +54,15 @@ app.use("/api/customers",customerRoutes)
  
 // Room API Routing
 app.use("/api/rooms", roomRoutes);
+app.use("/api/room-types", roomTypeRouter);
+app.use("/api/public/room-types", publicRoomTypeRoutes);
+app.use("/api/bed-types", bedTypeRouter);
 // Reservation API Routing
 app.use("/api/reservations", reservationRoutes);
+app.use("/api/guest/reservations", guestReservationRoutes);
+app.use("/api/content", contentRoutes);
+app.use("/api/public/content", publicContentRoutes);
+app.use("/api/group-reservations", groupReservationRoutes);
 //payment APIRouting 
 app.use("/api/payments", paymentRoutes);
 app.use("/api/folios", folioRoutes);
@@ -55,6 +80,16 @@ app.use("/api/housekeeping", housekeepingTaskRoutes);
 app.use("/api/roles", roleRoutes);
 // staffcreationPolicy routing Base API
 app.use("/api/staff-creation-policies", staffCreationPolicyRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/maintenance", maintenanceRoutes);
+app.use("/api/inventory", inventoryRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+  app.use("/api/audit-logs", auditLogRoutes);
+app.use("/api/operational-settings", operationalSettingsRoutes);
+app.use("/api/public/pricing", publicPricingRoutes);
+app.get("/api/public/payment-options", (req, res, next) => import("./controllers/alternativePayment.controller.js").then(({ options }) => options(req, res, next)));
+app.use("/api/inquiries", inquiryRoutes);
+app.use("/api/reviews", reviewRoutes);
 //404 error handler
 app.use((req, res) => {
   res.status(404).json({

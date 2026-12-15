@@ -17,11 +17,12 @@ const create = async (req, res, next) => {
 
 const list = async (req, res, next) => {
     try {
-        const customers = await getCustomers();
+        const result = await getCustomers(req.query);
         res.status(200).json({
             success: true,
             data: {
-                customers
+                customers: result.customers,
+                pagination: result.pagination,
             }
         })
     } catch (error) {

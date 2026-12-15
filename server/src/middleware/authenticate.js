@@ -27,22 +27,13 @@ export const authenticate = async (req, res, next) => {
     if (!payload?.sub || !payload?.sessionId)
       throw new Error("Invalid token session");
     const user = await User.findById(payload.sub)
-      .select("role roleRef status tokenVersion")
+      .select("role roleRef status tokenVersion email")
       .populate({
         path: "roleRef",
         select: "name isActive permissions",
         populate: { path: "permissions", select: "key isActive" },
       });
-    console.log("AUTH DIAGNOSTIC:", {
-      userFound: Boolean(user),
-      userStatus: user?.status,
-      roleRefExists: Boolean(user?.roleRef),
-      roleName: user?.roleRef?.name,
-      roleActive: user?.roleRef?.isActive,
-      tokenVersionMatches: payload.tokenVersion === (user?.tokenVersion ?? 0),
-      tokenVersionInJWT: payload.tokenVersion,
-      tokenVersionInDatabase: user?.tokenVersion ?? 0,
-    });
+
     if (
       !user ||
       user.status !== "ACTIVE" ||
@@ -66,6 +57,7 @@ export const authenticate = async (req, res, next) => {
       });
     req.user = {
       id: user._id.toString(),
+      email: user.email,
       role: user.role,
       roleRef: {
         id: user.roleRef._id.toString(),
@@ -80,8 +72,6 @@ export const authenticate = async (req, res, next) => {
 
     next();
   } catch (error) {
-    console.error("AUTHENTICATION ERROR:", error.name, error.message);
-
     return res.status(401).json({
       success: false,
       message: "Invalid or expired token",

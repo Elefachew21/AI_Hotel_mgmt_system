@@ -1,5 +1,7 @@
 import { recordPayment } from "../services/payment.service.js";
 import { getFolioTotals } from "../services/folio.service.js";
+import { assertActivePermission } from "../services/permission.service.js";
+import { emitFeatureEvent } from "../realtime/feature.events.js";
 import {
   executeIdempotently,
   toPlain,
@@ -7,6 +9,7 @@ import {
 
 export const createPayment = async (req, res, next) => {
   try {
+    assertActivePermission(req.user, "payments:create");
     const result = await executeIdempotently({
       req,
       operation: "payment.create",
@@ -14,7 +17,7 @@ export const createPayment = async (req, res, next) => {
       execute: async (idempotency) => {
         const payment = await recordPayment({
           ...req.body,
-          userId: req.user.id,
+          actor: req.user,
           idempotency,
         });
         const totals = await getFolioTotals(payment.folio);
@@ -29,6 +32,15 @@ export const createPayment = async (req, res, next) => {
         };
       },
     });
+
+    if (!result.replay) {
+      emitFeatureEvent("folios", "payment-recorded", {
+        eventId: `payment:${result.resourceId}:recorded`,
+        resourceId: result.resourceId,
+        occurredAt: new Date().toISOString(),
+        actorId: req.user.id,
+      });
+    }
 
     return res.status(result.statusCode).json(result.body);
   } catch (error) {

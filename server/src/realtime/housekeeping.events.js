@@ -1,29 +1,31 @@
 import { getIO } from "../config/socket.js";
+const emit = (room, event, payload) => {
+    try {
+        getIO().to(room).emit(event, payload);
+        return true;
+    } catch (_error) {
+        return false;
+    }
+};
 export const emitHousekeepingTaskCreated = (task) => {
     if (!task.assignedStaff) {
         return;
     }
-    getIO().to(`housekeeper:${task.assignedStaff._id}`)
-        .emit('housekeeping:task_created',
-        task)
+    emit(`housekeeper:${task.assignedStaff._id}`, "housekeeping:task_created", task);
 }
 export const emitHousekeepingTaskStarted = (task) => {
     if (!task.assignedStaff) {
         return;
     }
 
-    getIO()
-        .to(`housekeeper:${task.assignedStaff._id}`)
-        .emit("housekeeping:task_started", task);
+    emit(`housekeeper:${task.assignedStaff._id}`, "housekeeping:task_started", task);
 };
 export const emitHousekeepingTaskCompleted = (task) => {
     if (!task.assignedStaff) {
         return;
     }
 
-    getIO()
-        .to(`housekeeper:${task.assignedStaff._id}`)
-        .emit("housekeeping:task_completed", task);
+    emit(`housekeeper:${task.assignedStaff._id}`, "housekeeping:task_completed", task);
 };
 
 export const emitHousekeepingTaskAssigned = (task) => {
@@ -44,12 +46,6 @@ export const emitHousekeepingTaskAssigned = (task) => {
         updatedAt: task.updatedAt
     };
 
-    getIO()
-        .to(`housekeeper:${housekeeperId}`)
-        .emit("housekeeping:task_assigned", payload);
-
-    console.log(
-        `Emitted housekeeping:task_assigned for ${task.taskNumber}`
-    );
+    emit(`housekeeper:${housekeeperId}`, "housekeeping:task_assigned", payload);
     
 }

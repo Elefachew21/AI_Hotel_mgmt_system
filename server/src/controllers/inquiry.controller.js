@@ -1,0 +1,10 @@
+import { createInquiry, getPublicContact, listInquiries, updateInquiry, getInquiryConversation, replyToInquiry, getGuestConversation, replyAsGuest, addInternalNote } from "../services/inquiry.service.js";
+export const contact = async (req, res, next) => { try { res.json({ success: true, data: await getPublicContact() }); } catch (error) { next(error); } };
+export const create = async (req, res, next) => { try { res.status(201).json({ success: true, data: { inquiry: await createInquiry({ data: req.body, requestId: req.id }) } }); } catch (error) { next(error); } };
+export const list = async (req, res, next) => { try { res.json({ success: true, data: await listInquiries({ actor: req.user, query: req.query }) }); } catch (error) { next(error); } };
+export const update = async (req, res, next) => { try { res.json({ success: true, data: { inquiry: await updateInquiry({ actor: req.user, id: req.params.id, data: req.body, requestId: req.id }) } }); } catch (error) { next(error); } };
+export const detail = async (req, res, next) => { try { res.json({ success: true, data: { inquiry: await getInquiryConversation({ actor: req.user, id: req.params.id }) } }); } catch (error) { next(error); } };
+export const reply = async (req, res, next) => { try { res.json({ success: true, data: await replyToInquiry({ actor: req.user, id: req.params.id, body: req.body.body, requestId: req.id }) }); } catch (error) { next(error); } };
+export const note = async (req, res, next) => { try { res.json({ success: true, data: { inquiry: await addInternalNote({ actor: req.user, id: req.params.id, body: req.body.body, requestId: req.id }) } }); } catch (error) { next(error); } };
+export const guestDetail = async (req, res, next) => { try { res.json({ success: true, data: { inquiry: await getGuestConversation({ reference: req.params.reference, token: req.query.token }) } }); } catch (error) { next(error); } };
+export const guestReply = async (req, res, next) => { try { res.json({ success: true, data: { inquiry: await replyAsGuest({ reference: req.params.reference, token: req.query.token, body: req.body.body }) } }); } catch (error) { next(error); } };

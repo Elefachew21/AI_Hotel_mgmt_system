@@ -6,6 +6,12 @@ const PROCESSING_LEASE_MS = 2 * 60 * 1000;
 
 const stableSerialize = (value) => {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) {
+      throw operationError("Invalid Date value in idempotency payload", 400);
+    }
+    return `date:${JSON.stringify(value.toISOString())}`;
+  }
   if (Array.isArray(value)) return `[${value.map(stableSerialize).join(",")}]`;
   return `{${Object.keys(value)
     .sort()

@@ -26,7 +26,7 @@ const kitchenOrderTicketSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["PENDING", "COOKING", "READY", "CANCELLED"],
+      enum: ["PENDING", "PREPARING", "COOKING", "READY", "SERVED", "CANCELLED"],
       default: "PENDING",
       index: true
     },
@@ -57,11 +57,14 @@ const kitchenOrderTicketSchema = new mongoose.Schema(
       ref: "User",
       default: null
     },
+    servedAt: { type: Date, default: null },
+    servedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     cancelledBy: {
   type: mongoose.Schema.Types.ObjectId,
   ref: "User",
   default: null
 },
+    cancellationReason: { type: String, trim: true, maxlength: 500, default: null },
   },
   {
     timestamps: true

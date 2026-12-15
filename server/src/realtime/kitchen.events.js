@@ -1,25 +1,25 @@
 import { getIO } from "../config/socket.js";
+const emit = (event, payload) => {
+  try {
+    getIO().to("kitchen").emit(event, payload);
+    return true;
+  } catch (_error) {
+    return false;
+  }
+};
 
 export const emitKotCreated = (kot) => {
-  getIO()
-    .to("kitchen")
-    .emit("kot:created", kot);
+  emit("kot:created", kot);
 };
 
 export const emitKotStarted = (kot) => {
-  getIO()
-    .to("kitchen")
-    .emit("kot:started", kot);
+  emit("kot:started", kot);
 };
 
 export const emitKotReady = (kot) => {
-  getIO()
-    .to("kitchen")
-    .emit("kot:ready", kot);
+  emit("kot:ready", kot);
 };
 
 export const emitKotCancelled = (kot) => {
-  getIO()
-    .to("kitchen")
-    .emit("kot:cancelled", kot);
+  emit("kot:cancelled", kot);
 };

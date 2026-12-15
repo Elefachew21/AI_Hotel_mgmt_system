@@ -121,12 +121,24 @@ export const updateMenuItemSchema = Joi.object({
     .allow(null)
     .optional(),
 
+  removeImage: Joi.boolean()
+    .optional(),
+
   isAvailable: Joi.boolean()
     .optional(),
 
   isActive: Joi.boolean()
     .optional()
 }).min(1);
+
+export const recipeUpdateSchema = Joi.object({
+  recipe: Joi.array().items(Joi.object({
+    inventoryItem: Joi.string().hex().length(24).required(),
+    quantity: Joi.number().greater(0).required(),
+    unit: Joi.string().valid("UNIT", "BOX", "PACK", "KG", "G", "LITER", "ML", "PIECE", "DOZEN", "SLICE", "TEASPOON", "TABLESPOON", "CUP").required(),
+    wasteFactor: Joi.number().min(0).max(1).default(0),
+  })).max(100).required(),
+});
 
 export const menuItemParamsSchema = Joi.object({
   id: Joi.string()
@@ -175,4 +187,12 @@ export const createFoodOrderSchema = Joi.object({
     .trim()
     .max(500)
     .optional()
+});
+
+export const restaurantOrderParamsSchema = Joi.object({
+  orderId: Joi.string().hex().length(24).required(),
+});
+
+export const chargeRestaurantOrderSchema = Joi.object({
+  reservationId: Joi.string().hex().length(24).required(),
 });

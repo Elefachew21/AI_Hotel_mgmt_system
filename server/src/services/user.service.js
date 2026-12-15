@@ -6,21 +6,49 @@ import { hashPassword } from "./auth.service.js";
 import { recordAuditEvent } from "./auditLog.service.js";
 import { createError } from "../errors/appError.js";
 import { deliverOtp } from "./otpDelivery.service.js";
-const getUsers = async (page = 1, limit = 25) => {
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const getUsers = async ({ page = 1, limit = 25, search = "", role = "", status = "", accountType = "", emailVerified = "" } = {}) => {
   const currentPage = Math.max(1, Number.parseInt(page, 10) || 1);
   const pageSize = Math.min(Math.max(Number.parseInt(limit, 10) || 25, 1), 100);
+  const normalizedSearch = typeof search === "string" ? search.trim().slice(0, 100) : "";
+  const normalizedRole = typeof role === "string" ? role.trim().toUpperCase() : "";
+  const normalizedStatus = typeof status === "string" ? status.trim().toUpperCase() : "";
+  const normalizedAccountType = typeof accountType === "string" ? accountType.trim().toLowerCase() : "";
+  const filters = {};
+  const andFilters = [];
+
+  if (normalizedSearch) {
+    const expression = escapeRegex(normalizedSearch);
+    andFilters.push({ $or: [
+      { firstName: { $regex: expression, $options: "i" } },
+      { lastName: { $regex: expression, $options: "i" } },
+      { email: { $regex: expression, $options: "i" } },
+      { phone: { $regex: expression, $options: "i" } },
+      { $expr: { $regexMatch: { input: { $concat: ["$firstName", " ", "$lastName"] }, regex: expression, options: "i" } } },
+    ] });
+  }
+
+  if (normalizedRole) andFilters.push({ role: normalizedRole });
+  if (normalizedStatus) andFilters.push({ status: normalizedStatus });
+  if (normalizedAccountType === "guest") andFilters.push({ role: "GUEST" });
+  if (normalizedAccountType === "staff") andFilters.push({ role: { $ne: "GUEST" } });
+  if (emailVerified === "true" || emailVerified === "false") {
+    andFilters.push({ emailVerified: emailVerified === "true" });
+  }
+  if (andFilters.length) filters.$and = andFilters;
 
   const skip = (currentPage - 1) * pageSize;
 
   const [users, totalUsers] = await Promise.all([
-    User.find()
+    User.find(filters)
       .select("-passwordHash")
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(pageSize)
       .lean(),
 
-    User.countDocuments(),
+    User.countDocuments(filters),
   ]);
 
   return {
@@ -231,5 +259,259 @@ const createStaff = async ({
     verificationEmailSent,
   };
 };
+const updateStaff = async ({ userId, actorId, updates, requestId = null }) => {
+  if (!mongoose.isValidObjectId(userId)) {
+    throw createError("Invalid staff user ID.", 400);
+  }
 
-export { getUsers, getUserById, createStaff };
+  const allowedFields = [
+    "username",
+    "firstName",
+    "lastName",
+    "phone",
+    "roleId",
+    "status",
+  ];
+
+  const requestedFields = Object.keys(updates);
+
+  if (
+    requestedFields.length === 0 ||
+    requestedFields.some((field) => !allowedFields.includes(field))
+  ) {
+    throw createError("Invalid or empty staff update.", 400);
+  }
+
+  return mongoose.connection.transaction(async (session) => {
+    // 1. Load the acting user and their current permissions.
+    const actor = await User.findById(actorId)
+      .populate({
+        path: "roleRef",
+        populate: {
+          path: "permissions",
+          select: "key isActive",
+        },
+      })
+      .session(session);
+
+    if (
+      !actor ||
+      actor.status !== "ACTIVE" ||
+      !actor.roleRef ||
+      !actor.roleRef.isActive
+    ) {
+      throw createError("Active staff account and role are required.", 403);
+    }
+
+    const isSuperAdmin = actor.roleRef.name === "SUPER_ADMIN";
+
+    const hasPermission = (permissionKey) =>
+      isSuperAdmin ||
+      actor.roleRef.permissions?.some(
+        (permission) => permission.isActive && permission.key === permissionKey,
+      );
+
+    // 2. Check permissions for the requested changes.
+    const profileFields = ["username", "firstName", "lastName", "phone"];
+
+    if (
+      profileFields.some((field) => requestedFields.includes(field)) &&
+      !hasPermission("users:update")
+    ) {
+      throw createError(
+        "You do not have permission to update staff profiles.",
+        403,
+      );
+    }
+
+    if (
+      requestedFields.includes("roleId") &&
+      !hasPermission("users:change-role")
+    ) {
+      throw createError(
+        "You do not have permission to change staff roles.",
+        403,
+      );
+    }
+
+    if (
+      requestedFields.includes("status") &&
+      !hasPermission("users:change-status")
+    ) {
+      throw createError(
+        "You do not have permission to change staff status.",
+        403,
+      );
+    }
+
+    // 3. Find the staff member being updated.
+    const target = await User.findById(userId).session(session);
+
+    if (!target) {
+      throw createError("Staff user not found.", 404);
+    }
+
+    const targetRole = await Role.findById(target.roleRef).session(session);
+
+    if (!targetRole || !targetRole.isActive) {
+      throw createError("The staff member's role is unavailable.", 409);
+    }
+
+    // 4. Protect SUPER_ADMIN accounts.
+    if (targetRole.name === "SUPER_ADMIN" && !isSuperAdmin) {
+      throw createError(
+        "Only a SUPER_ADMIN can modify a SUPER_ADMIN account.",
+        403,
+      );
+    }
+
+    // 5. Prevent users from locking themselves out.
+    if (
+      String(target._id) === String(actor._id) &&
+      (requestedFields.includes("roleId") || requestedFields.includes("status"))
+    ) {
+      throw createError(
+        "You cannot change your own role or account status here.",
+        403,
+      );
+    }
+
+    const changes = {};
+
+    // 6. Update profile fields.
+    for (const field of profileFields) {
+      if (requestedFields.includes(field) && target[field] !== updates[field]) {
+        changes[field] = {
+          from: target[field] ?? null,
+          to: updates[field],
+        };
+
+        target[field] = updates[field];
+      }
+    }
+
+    // 7. Change the staff member's role.
+    if (requestedFields.includes("roleId")) {
+      if (!mongoose.isValidObjectId(updates.roleId)) {
+        throw createError("Invalid role ID.", 400);
+      }
+
+      const newRole = await Role.findById(updates.roleId).session(session);
+
+      if (!newRole || !newRole.isActive) {
+        throw createError("The selected role is unavailable.", 400);
+      }
+
+      // Never grant SUPER_ADMIN through this endpoint.
+      if (newRole.name === "SUPER_ADMIN") {
+        throw createError(
+          "The SUPER_ADMIN role cannot be assigned through staff updates.",
+          403,
+        );
+      }
+
+      // Only SUPER_ADMIN may assign MANAGER.
+      if (newRole.name === "MANAGER" && !isSuperAdmin) {
+        throw createError(
+          "Only a SUPER_ADMIN can assign the MANAGER role.",
+          403,
+        );
+      }
+
+      // Check whether the actor's staff policy allows this role assignment.
+      const staffPolicy = await StaffCreationPolicy.findOne({
+        actorRole: actor.roleRef._id,
+        isActive: true,
+      }).session(session);
+
+      if (!staffPolicy) {
+        throw createError(
+          "Your role has no active staff-role assignment policy.",
+          403,
+        );
+      }
+
+      const canAssignRole =
+        staffPolicy.allowAllActiveRoles ||
+        staffPolicy.allowedTargetRoles.some(
+          (allowedRoleId) => String(allowedRoleId) === String(newRole._id),
+        );
+
+      if (!canAssignRole) {
+        throw createError(
+          "Your staff-role assignment policy does not allow this role.",
+          403,
+        );
+      }
+
+      // Keep roleRef and the legacy role field synchronized.
+      if (String(target.roleRef) !== String(newRole._id)) {
+        changes.role = {
+          from: targetRole.name,
+          to: newRole.name,
+        };
+
+        target.roleRef = newRole._id;
+        target.role = newRole.name;
+      }
+    }
+
+    // 8. Change account status.
+    if (requestedFields.includes("status")) {
+      const newStatus = updates.status;
+
+      if (targetRole.name === "SUPER_ADMIN" && newStatus !== "ACTIVE") {
+        throw createError(
+          "A SUPER_ADMIN account cannot be deactivated or suspended here.",
+          403,
+        );
+      }
+
+      if (target.status !== newStatus) {
+        changes.status = {
+          from: target.status,
+          to: newStatus,
+        };
+
+        target.status = newStatus;
+      }
+    }
+
+    // 9. Avoid unnecessary database writes and audit events.
+    if (Object.keys(changes).length === 0) {
+      return target;
+    }
+
+    // 10. Save the user.
+    await target.save({ session });
+
+    // 11. Record the update in the same transaction.
+    await recordAuditEvent({
+      actor: actor._id,
+      actorRole: actor.roleRef.name,
+      action: "users.staff_updated",
+      resourceType: "User",
+      resourceId: target._id,
+      outcome: "SUCCESS",
+      requestId,
+      details: { changes },
+      session,
+    });
+
+    return target;
+  });
+};
+
+export const getAssignableStaffRoles = async (actorId) => {
+  if (!mongoose.isValidObjectId(actorId)) throw createError("Invalid acting user ID.", 401);
+  const actor = await User.findById(actorId).select("status roleRef").populate({ path: "roleRef", select: "name isActive permissions", populate: { path: "permissions", select: "key isActive" } });
+  if (!actor || actor.status !== "ACTIVE" || !actor.roleRef?.isActive) throw createError("An active user with an active role is required.", 403);
+  const isSuperAdmin = actor.roleRef.name === "SUPER_ADMIN";
+  if (!isSuperAdmin && !actor.roleRef.permissions.some((permission) => permission.isActive && permission.key === "users:create-staff")) throw createError("You are not authorized to create staff accounts.", 403);
+  const policy = await StaffCreationPolicy.findOne({ actorRole: actor.roleRef._id, isActive: true }).populate("allowedTargetRoles", "name displayName isActive");
+  if (!policy) throw createError("No active staff-creation policy exists for your role.", 403);
+  const roles = policy.allowAllActiveRoles && isSuperAdmin ? await Role.find({ isActive: true, name: { $nin: ["SUPER_ADMIN", "GUEST"] } }).select("name displayName isActive").sort({ name: 1 }) : (policy.allowedTargetRoles || []).filter((role) => role.isActive && role.name !== "SUPER_ADMIN" && role.name !== "GUEST");
+  return roles;
+};
+
+export { getUsers, getUserById, createStaff, updateStaff };

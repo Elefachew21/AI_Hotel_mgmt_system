@@ -39,7 +39,17 @@ const createStaffSchema = Joi.object({
 
   phone: Joi.string().trim().min(7).max(20).optional(),
 
-  password: Joi.string().min(8).max(128).required(),
+  password: Joi.string()
+    .min(8)
+    .max(128)
+    .required()
+    .pattern(
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/,
+    )
+    .messages({
+      "string.pattern.base":
+        "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character",
+    }),
 
   roleId: Joi.string().hex().length(24).required(),
 });
@@ -72,7 +82,19 @@ const verifyEmailSchema = Joi.object({
 const resendVerificationSchema = Joi.object({
   email: Joi.string().trim().lowercase().email().required(),
 }).unknown(false);
+const updateStaffSchema = Joi.object({
+  username: Joi.string().trim().min(2).max(50),
 
+  firstName: Joi.string().trim().min(2).max(50),
+
+  lastName: Joi.string().trim().min(2).max(50),
+
+  phone: Joi.string().trim().min(7).max(20).allow(""),
+
+  roleId: Joi.string().hex().length(24),
+
+  status: Joi.string().valid("ACTIVE", "INACTIVE", "SUSPENDED"),
+});
 export {
   registerSchema,
   loginSchema,
@@ -81,4 +103,5 @@ export {
   resetPasswordSchema,
   verifyEmailSchema,
   resendVerificationSchema,
+  updateStaffSchema,
 };

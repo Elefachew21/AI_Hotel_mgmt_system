@@ -110,3 +110,11 @@ export const updateRestaurantTable = async (
 
   return table;
 };
+
+export const regenerateRestaurantTableToken = async (tableId) => {
+  const table = await RestaurantTable.findById(tableId);
+  if (!table) { const error = new Error("Restaurant table not found"); error.statusCode = 404; throw error; }
+  table.publicToken = generatePublicToken();
+  await table.save();
+  return table;
+};

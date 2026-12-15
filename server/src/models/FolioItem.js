@@ -64,6 +64,13 @@ const folioItemSchema = new mongoose.Schema(
       default: null
     },
 
+    originReservation: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Reservation",
+      default: null,
+      index: true,
+    },
+
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -82,7 +89,7 @@ folioItemSchema.index({
 
 // A source operation may contribute a given charge only once.
 folioItemSchema.index(
-  { folio: 1, sourceType: 1, sourceId: 1 },
+  { folio: 1, sourceType: 1, sourceId: 1, originReservation: 1 },
   {
     unique: true,
     partialFilterExpression: { sourceId: { $type: "objectId" } },
