@@ -237,6 +237,39 @@ main > div > div[role="alert"] {
   animation: auth-rise 420ms ease-out both;
 }
 
+/* Shared immersive backdrop for the existing login and registration forms. */
+main:has(> .auth-card) {
+  position: relative;
+  isolation: isolate;
+  overflow-x: hidden;
+  background-color: #0b0d0e;
+  background-image: url('/GetEvaHotel.jpg');
+  background-position: center 58%;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+main:has(> .auth-card)::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: '';
+  background:
+    linear-gradient(115deg, rgba(8, 9, 9, 0.82), rgba(11, 13, 14, 0.54) 55%, rgba(67, 49, 20, 0.38)),
+    linear-gradient(180deg, rgba(8, 9, 9, 0.22), rgba(8, 9, 9, 0.68));
+}
+
+main:has(> .auth-card) > .auth-card {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 640px) {
+  main:has(> .auth-card) {
+    background-position: 62% center;
+  }
+}
+
 .public-hero-image {
   animation: hero-image-enter 900ms ease-out both;
 }
@@ -331,6 +364,81 @@ main > div > div[role="alert"] {
 /* ----------------------------------
    Reduced motion accessibility
 ---------------------------------- */
+
+/* Gethéva public editorial foundation */
+.font-editorial {
+  font-family: Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.035em;
+}
+
+.public-header {
+  background: rgba(8, 9, 9, 0.95);
+  border-color: rgba(231, 199, 106, 0.2);
+  box-shadow: 0 12px 32px rgba(8, 9, 9, 0.14);
+  backdrop-filter: blur(16px);
+}
+
+.public-header a,
+.public-header button { min-height: 2.75rem; }
+
+.public-brand {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.public-brand span { color: var(--color-champagne); }
+
+.public-mobile-navigation {
+  background: #0b0d0e;
+  border-color: rgba(231, 199, 106, 0.18);
+}
+
+.public-image-card {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 42px rgba(8, 9, 9, 0.16);
+}
+
+.public-image-card h2 { font-family: Georgia, 'Times New Roman', serif; letter-spacing: -0.025em; }
+
+.public-site { background: #fbfaf7; }
+
+.public-site .public-hero-content h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.045em;
+}
+
+.public-site main,
+main:has(.public-header) { background: #fbfaf7; }
+
+.public-footer {
+  background: #080909;
+  color: #f7f7f4;
+  padding: 4rem max(1.25rem, calc((100vw - 80rem) / 2)) 1.25rem;
+}
+
+.public-footer-inner {
+  display: flex;
+  justify-content: space-between;
+  gap: 3rem;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding-bottom: 3rem;
+}
+
+.public-footer-mark { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: 2rem; }
+.public-footer-copy { max-width: 20rem; margin-top: 0.75rem; color: #969a96; font-size: 0.9rem; line-height: 1.6; }
+.public-footer-links { display: flex; gap: clamp(2rem, 8vw, 7rem); }
+.public-footer-label { margin: 0 0 0.9rem; color: #e7c76a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; }
+.public-footer-link { display: flex; align-items: center; gap: 0.25rem; margin-top: 0.6rem; color: #c0c2be; font-size: 0.9rem; transition: color 160ms ease; }
+.public-footer-link:hover { color: #f7f7f4; }
+.public-footer-meta { display: flex; justify-content: space-between; gap: 1rem; max-width: 80rem; margin: 0 auto; padding-top: 1rem; border-top: 1px solid #292d30; color: #969a96; font-size: 0.75rem; }
+
+@media (max-width: 640px) {
+  .public-footer-inner, .public-footer-links { flex-direction: column; gap: 2rem; }
+  .public-footer { padding-top: 3rem; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

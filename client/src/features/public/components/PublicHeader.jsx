@@ -23,9 +23,9 @@ export default function PublicHeader() {
     { label: t('public.reviews'), to: '/reviews' },
   ]
   const linkClass = (to) => `rounded-control px-2.5 py-2 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne motion-reduce:transition-none ${location.pathname === to ? 'text-champagne' : 'text-white/85 hover:bg-white/10 hover:text-white'}`
-  return <header className="luxury-navigation sticky top-0 z-40 border-b text-white">
+  return <header className="public-header sticky top-0 z-40 border-b text-white">
     <div className="mx-auto flex min-h-20 max-w-7xl items-center justify-between gap-4 px-5 md:px-10">
-      <Link to="/" onClick={closeMenu} className="shrink-0 font-heading text-xl font-bold tracking-tight text-white md:text-2xl">Gethéva</Link>
+      <Link to="/" onClick={closeMenu} className="public-brand shrink-0 text-white">Gethéva<span>.</span></Link>
       <nav className="hidden items-center gap-1 text-sm font-medium lg:flex" aria-label={t('public.primaryNavigation')}>
         {links.map((link) => <Link key={link.to} to={link.to} className={`${linkClass(link.to)} ${location.pathname === link.to ? 'border-b-2 border-champagne' : ''}`}>{link.label}</Link>)}
         <LanguageSelector variant="dark" />
