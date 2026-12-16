@@ -4,13 +4,13 @@ import { authorizePermission } from "../middleware/authorize.js";
 import { validate } from "../middleware/validate.js";
 import { createRoomTypeSchema, updateRoomTypeSchema, createBedTypeSchema, updateBedTypeSchema, updateStatusSchema } from "../utils/validation/roomType.validation.js";
 import * as controller from "../controllers/roomType.controller.js";
-import { parseRoomTypeImage } from "../middleware/roomTypeUpload.js";
+import { parseOptionalRoomTypeImage, parseRoomTypeImage } from "../middleware/roomTypeUpload.js";
 
 const roomTypeRouter = express.Router();
 roomTypeRouter.use(authenticate);
 roomTypeRouter.get("/", authorizePermission("room-types:read"), controller.listRoomTypes);
 roomTypeRouter.get("/:id", authorizePermission("room-types:read"), controller.getRoomType);
-roomTypeRouter.post("/", authorizePermission("room-types:create"), validate(createRoomTypeSchema), controller.createRoomType);
+roomTypeRouter.post("/", authorizePermission("room-types:create"), parseOptionalRoomTypeImage, validate(createRoomTypeSchema), controller.createRoomType);
 roomTypeRouter.patch("/:id", authorizePermission("room-types:update"), validate(updateRoomTypeSchema), controller.updateRoomType);
 roomTypeRouter.patch("/:id/status", authorizePermission("room-types:update"), validate(updateStatusSchema), controller.updateRoomTypeStatus);
 roomTypeRouter.post("/:id/images", authorizePermission("room-types:update"), parseRoomTypeImage, controller.uploadImage);

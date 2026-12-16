@@ -29,13 +29,19 @@ import publicContentRoutes from "./routes/publicContent.routes.js";
 import operationalSettingsRoutes from "./routes/operationalSettings.routes.js";
 import publicPricingRoutes from "./routes/publicPricing.routes.js";
 import inquiryRoutes from "./routes/inquiry.routes.js";
+import reportsRoutes from "./routes/reports.routes.js";
 import reviewRoutes from "./routes/review.routes.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { isDatabaseReady } from "./config/database.js";
 const app = express();
 app.use(helmet());
 app.use(cors());
 app.use(requestLogger);
+app.use("/api", (req, res, next) => {
+  if (req.path === "/" || isDatabaseReady()) return next();
+  return res.status(503).json({ success: false, code: "DATABASE_UNAVAILABLE", message: "The service is temporarily unavailable. Please try again shortly." });
+});
 // Mounted before the global JSON parser so the webhook receives the exact raw bytes.
 app.use("/api/payments/chapa", chapaRoutes);
 app.use(express.json());
@@ -84,6 +90,7 @@ app.use("/api/notifications", notificationRoutes);
 app.use("/api/maintenance", maintenanceRoutes);
 app.use("/api/inventory", inventoryRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/reports", reportsRoutes);
   app.use("/api/audit-logs", auditLogRoutes);
 app.use("/api/operational-settings", operationalSettingsRoutes);
 app.use("/api/public/pricing", publicPricingRoutes);

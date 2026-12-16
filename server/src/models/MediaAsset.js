@@ -25,7 +25,13 @@ const mediaAssetSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 mediaAssetSchema.index({ provider: 1, contentHash: 1, mediaType: 1 }, { unique: true });
-mediaAssetSchema.index({ provider: 1, storageKey: 1 }, { unique: true, sparse: true });
+// Cloudinary-backed assets intentionally have a null storageKey. A sparse
+// unique index still indexes explicit null values, so use a partial index to
+// enforce uniqueness only for local storage keys.
+mediaAssetSchema.index(
+  { provider: 1, storageKey: 1 },
+  { unique: true, partialFilterExpression: { storageKey: { $type: "string" } } },
+);
 mediaAssetSchema.index({ processingStatus: 1, createdAt: 1 });
 
 export default mongoose.model("MediaAsset", mediaAssetSchema);

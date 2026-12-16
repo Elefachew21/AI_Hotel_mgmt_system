@@ -60,6 +60,8 @@ const permissionCatalog = [
     "Housekeeping",
   ],
   ["kitchen:kots:read", "View Kitchen Order Tickets", "Kitchen"],
+  ["kitchen:kots:accept", "Accept Kitchen Orders", "Kitchen"],
+  ["kitchen:kots:reassign", "Reassign Kitchen Order Tickets", "Kitchen"],
   ["kitchen:kots:transition", "Transition Kitchen Order Tickets", "Kitchen"],
   ["kitchen:kots:cancel", "Cancel Kitchen Order Tickets", "Kitchen"],
   ["restaurant:manage", "Manage Restaurant Operations", "Restaurant"],

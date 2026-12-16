@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import RestaurantTable from "../models/RestaurantTable.js";
 import OrderSession from "../models/OrderSession.js";
+import { getTableForReservationToken } from "./restaurantTableReservation.service.js";
 
 const SESSION_DURATION_MINUTES = 60;
 
@@ -8,7 +9,7 @@ const generateSessionToken = () => {
   return crypto.randomBytes(32).toString("hex");
 };
 
-export const createOrderSession = async (publicToken, idempotency = null) => {
+export const createOrderSession = async (context, idempotency = null) => {
   if (idempotency?.keyHash) {
     const existing = await OrderSession.findOne({
       idempotencyScope: idempotency.scope,
@@ -27,11 +28,8 @@ export const createOrderSession = async (publicToken, idempotency = null) => {
       };
     }
   }
-  const table = await RestaurantTable.findOne({
-    publicToken,
-    isActive: true,
-    status: { $ne: "OUT_OF_SERVICE" }
-  });
+  const reservation = context?.reservationToken ? await getTableForReservationToken(context.reservationToken) : null;
+  const table = reservation?.table || await RestaurantTable.findOne({ publicToken: context?.tableToken || context, isActive: true, status: { $ne: "OUT_OF_SERVICE" } });
 
   if (!table) {
     const error = new Error("Restaurant table not found");

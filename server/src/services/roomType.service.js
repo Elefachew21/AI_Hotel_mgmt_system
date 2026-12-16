@@ -3,7 +3,7 @@ import BedType from "../models/BedType.js";
 import RoomType from "../models/RoomType.js";
 import Room from "../models/Room.js";
 import MediaReference from "../models/MediaReference.js";
-import { persistImageForOwner, deleteMediaAsset } from "../media/media.service.js";
+import { buildLegacyImageMetadata, persistImageForOwner, deleteMediaAsset } from "../media/media.service.js";
 import { readMediaAsset } from "../media/delivery/media.delivery.service.js";
 import { deleteCloudinaryImage } from "../media/cloudinaryImage.service.js";
 import { calculateCharges, getPricingSettings } from "./pricing.service.js";
@@ -45,7 +45,7 @@ const addImageDetails = async (roomTypes) => {
     ...roomType,
     // Keep images written by the pre-shared-media implementation visible until
     // they are replaced through the current upload flow.
-    image: images.get(String(roomType._id)) || (roomType.image?.url ? roomType.image : null),
+    image: images.get(String(roomType._id)) ? { ...(roomType.image?.url ? roomType.image : {}), ...images.get(String(roomType._id)) } : (roomType.image?.url ? roomType.image : null),
   }));
 };
 
@@ -79,14 +79,33 @@ export const addRoomTypeImage = async ({ roomTypeId, actorId, file }) => {
   const roomType = await RoomType.findById(roomTypeId).select("_id image");
   if (!roomType) throw error("Room type not found", 404);
   const previousLegacyImage = roomType.image;
-  const existing = await MediaReference.findOne({ ownerType: "RoomType", purpose: "ROOM_TYPE_IMAGE", ownerId: roomType._id }).populate("mediaAsset", "_id");
-  if (existing) {
-    await MediaReference.deleteOne({ _id: existing._id });
-    await deleteMediaAsset(existing.mediaAsset._id).catch(() => undefined);
+  const previousReferences = await MediaReference.find({ ownerType: "RoomType", purpose: "ROOM_TYPE_IMAGE", ownerId: roomType._id })
+    .populate("mediaAsset", "_id")
+    .lean();
+  const previousAssetIds = new Set(previousReferences.map((reference) => String(reference.mediaAsset?._id || reference.mediaAsset)).filter(Boolean));
+
+  let persisted;
+  try {
+    persisted = await persistImageForOwner({ ...file, createdBy: actorId, ownerType: "RoomType", ownerId: roomType._id, purpose: "ROOM_TYPE_IMAGE" });
+    roomType.image = buildLegacyImageMetadata({ asset: persisted.asset, url: `/api/public/room-types/${roomType._id}/images/${persisted.asset._id}/DISPLAY` });
+    await roomType.save();
+  } catch (failure) {
+    const newAssetId = persisted?.asset?._id;
+    if (newAssetId && !previousAssetIds.has(String(newAssetId))) {
+      await MediaReference.deleteMany({ ownerType: "RoomType", purpose: "ROOM_TYPE_IMAGE", ownerId: roomType._id, mediaAsset: newAssetId }).catch(() => undefined);
+      await deleteMediaAsset(newAssetId).catch(() => undefined);
+    }
+    const wrapped = error("Room type image upload failed. The existing image was preserved.", 502);
+    wrapped.cause = failure;
+    throw wrapped;
   }
-  await persistImageForOwner({ ...file, createdBy: actorId, ownerType: "RoomType", ownerId: roomType._id, purpose: "ROOM_TYPE_IMAGE" });
-  roomType.image = null;
-  await roomType.save();
+
+  const newAssetId = persisted?.asset?._id;
+  for (const reference of previousReferences) {
+    if (newAssetId && String(reference.mediaAsset?._id || reference.mediaAsset) === String(newAssetId)) continue;
+    await MediaReference.deleteOne({ _id: reference._id });
+    if (reference.mediaAsset?._id) await deleteMediaAsset(reference.mediaAsset._id).catch(() => undefined);
+  }
   if (previousLegacyImage?.publicId) await deleteCloudinaryImage(previousLegacyImage.publicId).catch(() => undefined);
   return (await addImageDetails([roomType.toObject()]))[0];
 };
@@ -121,10 +140,27 @@ export const getRoomType = async (roomTypeId) => {
   if (!roomType) throw error("Room type not found. Choose an existing room type.", 404);
   return (await addImageDetails([roomType.toObject()]))[0];
 };
-export const createRoomType = async (data) => {
+export const createRoomType = async (data, { actorId = null, file = null } = {}) => {
   await validateBeds(data.bedConfiguration);
-  try { const roomType = await RoomType.create(data); return roomType.populate("bedConfiguration.bedType", "name code description isActive"); } catch (caught) {
+  let roomType;
+  let persisted;
+  try {
+    roomType = await RoomType.create(data);
+    if (file) {
+      if (!actorId) throw error("Authenticated actor is required for image upload", 401);
+      persisted = await persistImageForOwner({ ...file, createdBy: actorId, ownerType: "RoomType", ownerId: roomType._id, purpose: "ROOM_TYPE_IMAGE" });
+      roomType.image = buildLegacyImageMetadata({ asset: persisted.asset, url: `/api/public/room-types/${roomType._id}/images/${persisted.asset._id}/DISPLAY` });
+      await roomType.save();
+    }
+    return file ? getRoomType(roomType._id) : roomType.populate("bedConfiguration.bedType", "name code description isActive");
+  } catch (caught) {
+    if (roomType?._id) await RoomType.deleteOne({ _id: roomType._id }).catch(() => undefined);
+    if (persisted?.asset?._id) {
+      await MediaReference.deleteMany({ ownerType: "RoomType", purpose: "ROOM_TYPE_IMAGE", ownerId: roomType._id, mediaAsset: persisted.asset._id }).catch(() => undefined);
+      await deleteMediaAsset(persisted.asset._id).catch(() => undefined);
+    }
     if (caught.code === 11000) throw error("A room type with this code already exists. Choose a different code.", 409);
+    if (file) { const wrapped = error("Room type image upload failed. The room type was not created.", 502); wrapped.cause = caught; throw wrapped; }
     throw caught;
   }
 };

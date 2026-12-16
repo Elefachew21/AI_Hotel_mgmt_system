@@ -12,6 +12,10 @@ export const emitKotCreated = (kot) => {
   emit("kot:created", kot);
 };
 
+export const emitKotAssigned = (kot) => {
+  emit("kot:assigned", kot);
+};
+
 export const emitKotStarted = (kot) => {
   emit("kot:started", kot);
 };

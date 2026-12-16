@@ -1,7 +1,7 @@
 import MenuItem from "../models/MenuItem.js";
 import mongoose from "mongoose";
 import MediaReference from "../models/MediaReference.js";
-import { persistImageForOwner, deleteMediaAsset } from "../media/media.service.js";
+import { buildLegacyImageMetadata, persistImageForOwner, deleteMediaAsset } from "../media/media.service.js";
 import { readMediaAsset } from "../media/delivery/media.delivery.service.js";
 import { deleteCloudinaryImage } from "../media/cloudinaryImage.service.js";
 import InventoryItem from "../models/InventoryItem.js";
@@ -29,7 +29,7 @@ const addImageDetails = async (items) => {
     ...item,
     // Preserve legacy embedded image metadata for records created before the
     // shared media reference flow was introduced.
-    image: images.get(String(item._id)) || (item.image?.url ? item.image : null),
+    image: images.get(String(item._id)) ? { ...(item.image?.url ? item.image : item.imageUrl ? { url: item.imageUrl } : {}), ...images.get(String(item._id)) } : (item.image?.url ? item.image : item.imageUrl ? { url: item.imageUrl } : null),
   }));
 };
 
@@ -104,14 +104,27 @@ export const createMenuItem = async ({
     isActive: true
   });
 
+  let persisted;
   try {
     if (file) {
       if (!actor?.id) throw error("Authenticated actor is required for image upload", 401);
-      await persistImageForOwner({ ...file, createdBy: actor.id, ownerType: "MenuItem", ownerId: menuItem._id, purpose: "MENU_ITEM_IMAGE" });
+      persisted = await persistImageForOwner({ ...file, createdBy: actor.id, ownerType: "MenuItem", ownerId: menuItem._id, purpose: "MENU_ITEM_IMAGE" });
+      menuItem.image = buildLegacyImageMetadata({ asset: persisted.asset, url: `/api/public/restaurant/menu-items/${menuItem._id}/images/${persisted.asset._id}/DISPLAY` });
+      await menuItem.save();
     }
     return (await addImageDetails(menuItem.toObject()))[0];
   } catch (failure) {
     await MenuItem.deleteOne({ _id: menuItem._id });
+    const assetId = persisted?.asset?._id;
+    if (assetId) {
+      await MediaReference.deleteMany({ ...imageFilter, ownerId: menuItem._id, mediaAsset: assetId }).catch(() => undefined);
+      await deleteMediaAsset(assetId).catch(() => undefined);
+    }
+    if (file) {
+      const wrapped = error("Menu item image upload failed. The menu item was not created.", 502);
+      wrapped.cause = failure;
+      throw wrapped;
+    }
     throw failure;
   }
 };
@@ -146,6 +159,10 @@ export const updateMenuItem = async (
     "isActive"
   ];
 
+  const previousLegacyImage = menuItem.image?.toObject?.() || menuItem.image || null;
+  const previousReferences = await MediaReference.find({ ...imageFilter, ownerId: menuItem._id }).populate("mediaAsset", "_id").lean();
+  const previousAssetIds = new Set(previousReferences.map((reference) => String(reference.mediaAsset?._id || reference.mediaAsset)).filter(Boolean));
+
   for (const field of allowedFields) {
     if (updates[field] !== undefined) {
       menuItem[field] =
@@ -155,24 +172,39 @@ export const updateMenuItem = async (
     }
   }
 
-  await menuItem.save();
-
-  const previousLegacyImage = menuItem.image;
-  const previousReference = await MediaReference.findOne({ ...imageFilter, ownerId: menuItem._id }).populate("mediaAsset", "_id");
   if (file) {
     if (!actor?.id) throw error("Authenticated actor is required for image upload", 401);
-    await persistImageForOwner({ ...file, createdBy: actor.id, ownerType: "MenuItem", ownerId: menuItem._id, purpose: "MENU_ITEM_IMAGE" });
-    if (previousReference) { await MediaReference.deleteOne({ _id: previousReference._id }); await deleteMediaAsset(previousReference.mediaAsset._id).catch(() => undefined); }
-    menuItem.image = null;
-    await menuItem.save();
+    let persisted;
+    try {
+      persisted = await persistImageForOwner({ ...file, createdBy: actor.id, ownerType: "MenuItem", ownerId: menuItem._id, purpose: "MENU_ITEM_IMAGE" });
+      menuItem.image = buildLegacyImageMetadata({ asset: persisted.asset, url: `/api/public/restaurant/menu-items/${menuItem._id}/images/${persisted.asset._id}/DISPLAY` });
+      await menuItem.save();
+    } catch (failure) {
+      const newAssetId = persisted?.asset?._id;
+      if (newAssetId && !previousAssetIds.has(String(newAssetId))) {
+        await MediaReference.deleteMany({ ...imageFilter, ownerId: menuItem._id, mediaAsset: newAssetId }).catch(() => undefined);
+        await deleteMediaAsset(newAssetId).catch(() => undefined);
+      }
+      const wrapped = error("Menu item image upload failed. The existing image and menu details were preserved.", 502);
+      wrapped.cause = failure;
+      throw wrapped;
+    }
+    const newAssetId = persisted?.asset?._id;
+    for (const reference of previousReferences) {
+      if (newAssetId && String(reference.mediaAsset?._id || reference.mediaAsset) === String(newAssetId)) continue;
+      await MediaReference.deleteOne({ _id: reference._id });
+      if (reference.mediaAsset?._id) await deleteMediaAsset(reference.mediaAsset._id).catch(() => undefined);
+    }
     if (previousLegacyImage?.publicId) await deleteCloudinaryImage(previousLegacyImage.publicId).catch(() => undefined);
-  } else if (updates.removeImage === true && previousReference) {
-    await MediaReference.deleteOne({ _id: previousReference._id }); await deleteMediaAsset(previousReference.mediaAsset._id);
+  } else if (updates.removeImage === true && previousReferences.length > 0) {
+    for (const reference of previousReferences) { await MediaReference.deleteOne({ _id: reference._id }); if (reference.mediaAsset?._id) await deleteMediaAsset(reference.mediaAsset._id); }
     menuItem.image = null;
     await menuItem.save();
   } else if (updates.removeImage === true && previousLegacyImage?.url) {
     if (previousLegacyImage.publicId) await deleteCloudinaryImage(previousLegacyImage.publicId).catch(() => undefined);
     menuItem.image = null;
+    await menuItem.save();
+  } else {
     await menuItem.save();
   }
 

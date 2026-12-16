@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import crypto from "node:crypto";
 import { execFile } from "node:child_process";
 import path from "node:path";
@@ -21,6 +21,7 @@ const user = () => User.create({ firstName: "Media", lastName: "Tester", email: 
 const testStorageKeys = new Set();
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await Promise.all([...testStorageKeys].map((storageKey) => localProvider.delete({ storageKey })));
   testStorageKeys.clear();
   await MediaReference.deleteMany({});
@@ -50,6 +51,25 @@ describe("reusable local media foundation", () => {
   it("rejects traversal and malformed storage keys", async () => {
     await expect(localProvider.read({ storageKey: "../secret.jpg" })).rejects.toMatchObject({ statusCode: 400 });
     await expect(localProvider.delete({ storageKey: "not-a-storage-key" })).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("allows multiple Cloudinary assets with null local storage keys", async () => {
+    const creator = await user();
+    const documents = ["cloudinary-one", "cloudinary-two"].map((value) => ({
+      mediaType: "IMAGE",
+      mimeType: "image/png",
+      fileSize: 1,
+      contentHash: crypto.createHash("sha256").update(value).digest("hex"),
+      provider: "CLOUDINARY",
+      storageKey: null,
+      providerAssetId: `getheva/test/${value}`,
+      providerResourceType: "image",
+      processingStatus: "STORED",
+      createdBy: creator._id,
+      variants: [],
+    }));
+    const created = await MediaAsset.create(documents);
+    expect(created).toHaveLength(2);
   });
 
   it("persists one asset and an owner-scoped reference", async () => {
@@ -136,6 +156,8 @@ describe("reusable local media foundation", () => {
     });
     const reference = await MediaReference.findOne({ ownerType: "MenuItem", ownerId: item._id }).populate("mediaAsset");
     expect(reference).not.toBeNull();
+    const persistedItem = await MenuItem.findById(item._id).lean();
+    expect(persistedItem.image).toMatchObject({ url: expect.any(String), publicId: expect.any(String) });
     for (const variant of reference.mediaAsset.variants) testStorageKeys.add(variant.storageKey);
     testStorageKeys.add(reference.mediaAsset.storageKey);
     const served = await readMenuItemImage({ menuItemId: item._id, assetId: reference.mediaAsset._id, variant: "DISPLAY", publicOnly: true });
@@ -150,6 +172,32 @@ describe("reusable local media foundation", () => {
 
     await updateMenuItem(item._id, { removeImage: true }, { actor: { id: creator._id } });
     expect(await MediaReference.countDocuments({ ownerType: "MenuItem", ownerId: item._id })).toBe(0);
+  });
+
+  it("preserves the existing Menu Item when image replacement fails", async () => {
+    const creator = await user();
+    const original = await image("menu-original");
+    const item = await createMenuItem({
+      actor: { id: creator._id },
+      name: "Original menu item",
+      category: "TEST",
+      price: 10,
+      file: { buffer: original, mimeType: "image/png", fileSize: original.length },
+    });
+    const before = await MediaReference.findOne({ ownerType: "MenuItem", ownerId: item._id }).populate("mediaAsset");
+    for (const variant of before.mediaAsset.variants) testStorageKeys.add(variant.storageKey);
+    testStorageKeys.add(before.mediaAsset.storageKey);
+
+    vi.spyOn(localProvider, "upload").mockRejectedValueOnce(Object.assign(new Error("provider unavailable"), { statusCode: 502 }));
+
+    const replacement = await image("menu-failure", { r: 180, g: 30, b: 30 });
+    await expect(updateMenuItem(item._id, { name: "Should not persist" }, { actor: { id: creator._id }, file: { buffer: replacement, mimeType: "image/png", fileSize: replacement.length } }))
+      .rejects.toMatchObject({ statusCode: 502, message: "Menu item image upload failed. The existing image and menu details were preserved." });
+
+    const unchanged = await MenuItem.findById(item._id).lean();
+    expect(unchanged.name).toBe("Original menu item");
+    expect(await MediaReference.countDocuments({ ownerType: "MenuItem", ownerId: item._id, mediaAsset: before.mediaAsset._id })).toBe(1);
+    expect(await MediaReference.countDocuments({ ownerType: "MenuItem", ownerId: item._id })).toBe(1);
   });
 
   it("keeps legacy embedded Menu Item image metadata visible when no shared reference exists", async () => {

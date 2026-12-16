@@ -6,7 +6,7 @@ import {
   markKotReady,
   cancelKot
 } from "../services/kitchenOrderTicket.service.js";
-import { startPreparing } from "../services/kitchenOrderTicket.service.js";
+import { acceptKot, getKitchenChefs, reassignKot, startPreparing, updateKotEstimate } from "../services/kitchenOrderTicket.service.js";
 import { executeIdempotently, toPlain } from "../services/idempotency.service.js";
 
 
@@ -38,6 +38,33 @@ export const getKot = async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+};
+
+export const getChefs = async (req, res, next) => {
+  try {
+    return res.status(200).json({ success: true, data: { chefs: await getKitchenChefs(req.user) } });
+  } catch (error) { next(error); }
+};
+
+export const acceptKitchenOrder = async (req, res, next) => {
+  try {
+    const kot = await acceptKot(req.params.id, req.user, req.body.estimatedDurationMinutes, req.id);
+    return res.status(200).json({ success: true, message: "Kitchen order accepted", data: { kot: toPlain(kot) } });
+  } catch (error) { next(error); }
+};
+
+export const updateKitchenOrderEstimate = async (req, res, next) => {
+  try {
+    const kot = await updateKotEstimate(req.params.id, req.body.estimatedDurationMinutes, req.body.reason, req.user, req.id);
+    return res.status(200).json({ success: true, message: "Kitchen order estimate updated", data: { kot: toPlain(kot) } });
+  } catch (error) { next(error); }
+};
+
+export const reassignKitchenOrder = async (req, res, next) => {
+  try {
+    const kot = await reassignKot(req.params.id, req.body.chefId, req.body.reason, req.user, req.id);
+    return res.status(200).json({ success: true, message: "Kitchen order reassigned", data: { kot: toPlain(kot) } });
+  } catch (error) { next(error); }
 };
 
 export const startKotCooking = async (req, res, next) => {

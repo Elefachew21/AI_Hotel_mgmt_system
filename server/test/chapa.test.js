@@ -19,10 +19,11 @@ let verifyWebhookSignature;
 let initializeChapa;
 let verifyChapaAttempt;
 let processChapaWebhook;
+let normalizeChapaPhone;
 
 beforeAll(async () => {
   ({ initializeChapaPayment, verifyChapaPayment, extractProviderTransactionReference } = await import("../src/services/chapa.provider.js"));
-  ({ verifyWebhookSignature, initializeChapa, verifyChapaAttempt, processChapaWebhook } = await import("../src/services/chapa.service.js"));
+  ({ verifyWebhookSignature, initializeChapa, verifyChapaAttempt, processChapaWebhook, normalizeChapaPhone } = await import("../src/services/chapa.service.js"));
 });
 
 const createVerificationAttempt = async ({ suffix = "STATUS", withCharge = false } = {}) => {
@@ -57,6 +58,13 @@ const verificationResponse = (attempt, status, reference = `CHAPA-${attempt.merc
 });
 
 describe("Chapa provider security", () => {
+  it("normalizes Ethiopian customer phones to Chapa's accepted format", () => {
+    expect(normalizeChapaPhone("+251 91 234 5678")).toBe("0912345678");
+    expect(normalizeChapaPhone("251912345678")).toBe("0912345678");
+    expect(normalizeChapaPhone("0912345678")).toBe("0912345678");
+    expect(normalizeChapaPhone("not-a-phone")).toBeNull();
+  });
+
   it("preserves the exact merchant reference and never treats ref_id as tx_ref", () => {
     expect(extractProviderTransactionReference({ data: { tx_ref: "CHPmX7t7a8wad2e828b", ref_id: "APaGAoeoEKccc" } })).toBe("CHPmX7t7a8wad2e828b");
     expect(extractProviderTransactionReference({ data: { ref_id: "APaGAoeoEKccc" } })).toBeNull();

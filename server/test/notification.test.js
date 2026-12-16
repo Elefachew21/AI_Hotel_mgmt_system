@@ -169,6 +169,23 @@ describe("notification service", () => {
     expect(await countUnreadNotifications(user._id)).toBe(0);
   });
 
+  it("marks only the recipient's unread notifications and is safe to repeat", async () => {
+    const owner = await createUser("read-all-owner");
+    const other = await createUser("read-all-other");
+    const ownerUnread = await createNotification(notificationInput(owner.user, "owner-unread"));
+    const ownerAlreadyRead = await createNotification(notificationInput(owner.user, "owner-read"));
+    await markNotificationRead(owner.user._id, ownerAlreadyRead._id);
+    const otherUnread = await createNotification(notificationInput(other.user, "other-unread"));
+
+    await expect(markAllNotificationsRead(owner.user._id)).resolves.toMatchObject({ markedCount: 1 });
+    await expect(markAllNotificationsRead(owner.user._id)).resolves.toMatchObject({ markedCount: 0 });
+
+    expect((await Notification.findById(ownerUnread._id)).isRead).toBe(true);
+    expect((await Notification.findById(ownerAlreadyRead._id)).isRead).toBe(true);
+    expect((await Notification.findById(otherUnread._id)).isRead).toBe(false);
+    expect(await countUnreadNotifications(other.user._id)).toBe(1);
+  });
+
   it("emits only after persistence and omits the recipient from the payload", async () => {
     const { user, token } = await createUser("socket");
     const socket = await connectClient(token);
@@ -215,11 +232,24 @@ describe("notification HTTP API", () => {
     const forbiddenOwnerAccess = await request(app)
       .patch(`/api/notifications/${notification._id}/read`)
       .set("Authorization", `Bearer ${other.token}`);
+    const markAll = await request(app)
+      .patch("/api/notifications/read-all")
+      .set("Authorization", `Bearer ${owner.token}`);
+    const forbiddenMarkAll = await request(app)
+      .patch("/api/notifications/read-all")
+      .set("Authorization", `Bearer ${other.token}`);
+    const unauthorized = await createUser("http-unauthorized", false);
+    const unauthorizedMarkAll = await request(app)
+      .patch("/api/notifications/read-all")
+      .set("Authorization", `Bearer ${unauthorized.token}`);
 
     expect(list.status).toBe(200);
     expect(list.body.data.pagination.total).toBe(1);
     expect(unread.body.data.unreadCount).toBe(1);
     expect(marked.status).toBe(200);
     expect(forbiddenOwnerAccess.status).toBe(404);
+    expect(markAll.status).toBe(200);
+    expect(forbiddenMarkAll.status).toBe(200);
+    expect(unauthorizedMarkAll.status).toBe(403);
   });
 });

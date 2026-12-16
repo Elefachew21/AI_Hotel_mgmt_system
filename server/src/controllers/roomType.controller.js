@@ -4,7 +4,7 @@ const execute = (key, work) => async (req, res, next) => { try { const value = a
 export const listRoomTypes = execute("roomTypes", (req) => service.listRoomTypes(req.query));
 export const listPublicRoomTypes = execute("roomTypes", () => service.listPublicRoomTypes());
 export const getRoomType = execute("roomType", (req) => service.getRoomType(req.params.id));
-export const createRoomType = async (req, res, next) => { try { const roomType = await service.createRoomType(req.body); return res.status(201).json({ success: true, message: "Room type created successfully.", data: { roomType } }); } catch (error) { return next(error); } };
+export const createRoomType = async (req, res, next) => { try { const roomType = await service.createRoomType(req.body, { actorId: req.user.id, file: req.roomTypeFile || null }); return res.status(201).json({ success: true, message: "Room type created successfully.", data: { roomType } }); } catch (error) { return next(error); } };
 export const updateRoomType = execute("roomType", (req) => service.updateRoomType(req.params.id, req.body));
 export const updateRoomTypeStatus = execute("roomType", (req) => service.updateRoomTypeStatus(req.params.id, req.body.isActive));
 export const uploadImage = async (req, res, next) => { try { const roomType = await service.addRoomTypeImage({ roomTypeId: req.params.id, actorId: req.user.id, file: req.roomTypeFile }); return res.status(201).json({ success: true, data: { roomType } }); } catch (error) { return next(error); } };

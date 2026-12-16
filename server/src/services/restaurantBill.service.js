@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import RestaurantBill from "../models/RestaurantBill.js";
 import FoodOrder from "../models/FoodOrder.js";
+import KitchenOrderTicket from "../models/KitchenOrderTicket.js";
 import FoodOrderItem from "../models/FoodOrderItem.js";
 import OrderSession from "../models/OrderSession.js";
 import Payment from "../models/Payment.js";
@@ -53,5 +54,6 @@ export const getPublicOrder = async (trackingToken) => {
   if (!order) { const error = new Error("Restaurant order not found"); error.statusCode = 404; throw error; }
   const items = await FoodOrderItem.find({ order: order._id }).lean();
   const bill = order.bill ? await RestaurantBill.findById(order.bill).select("status paidAmount outstandingAmount billToken").select("+billToken").populate("table", "tableNumber").lean() : null;
-  return { ...order, items, bill: bill ? await buildBill(bill) : null };
+  const kot = await KitchenOrderTicket.findOne({ foodOrder: order._id }).select("status estimatedDurationMinutes estimatedCompletionAt acceptedAt readyAt servedAt").lean();
+  return { ...order, items, bill: bill ? await buildBill(bill) : null, kitchen: kot || null };
 };

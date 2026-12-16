@@ -58,9 +58,24 @@ export const createOrderSessionSchema = Joi.object({
   tableToken: Joi.string()
     .trim()
     .min(20)
-    .max(200)
-    .required()
+    .max(200),
+  reservationToken: Joi.string().trim().min(20).max(200),
+}).xor("tableToken", "reservationToken");
+
+export const restaurantTableReservationSchema = Joi.object({
+  reservationDate: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).required(),
+  reservationTime: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).required(),
+  partySize: Joi.number().integer().min(1).max(50).required(),
+  seatingPreference: Joi.string().trim().max(100).allow(""),
+  guestName: Joi.string().trim().min(2).max(150).required(),
+  guestEmail: Joi.string().email().max(160).required(),
+  guestPhone: Joi.string().trim().min(5).max(40).required(),
+  notes: Joi.string().trim().max(500).allow(""),
 });
+
+export const restaurantTableReservationParamsSchema = Joi.object({ token: Joi.string().trim().min(20).max(200).required() });
+export const restaurantReservationIdParamsSchema = Joi.object({ id: Joi.string().hex().length(24).required() });
+export const restaurantTableReservationUpdateSchema = Joi.object({ status: Joi.string().valid("CONFIRMED", "REJECTED", "CANCELLED").required(), rejectionReason: Joi.string().trim().max(500).allow("") });
 
 export const createMenuItemSchema = Joi.object({
   name: Joi.string()

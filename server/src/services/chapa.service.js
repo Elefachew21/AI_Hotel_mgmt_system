@@ -39,11 +39,21 @@ const merchantReference = () =>
     20,
   );
 
+export const normalizeChapaPhone = (value) => {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (/^0[79]\d{8}$/.test(digits)) return digits;
+  if (/^[79]\d{8}$/.test(digits)) return `0${digits}`;
+  if (/^251[79]\d{8}$/.test(digits)) return `0${digits.slice(3)}`;
+  return null;
+};
+
 const customerDetails = (customer) => ({
   first_name: customer?.firstName || "Guest",
   last_name: customer?.lastName || "Guest",
   ...(customer?.email ? { email: customer.email } : {}),
-  ...(customer?.phone ? { phone_number: customer.phone } : {}),
+  ...(normalizeChapaPhone(customer?.phone)
+    ? { phone_number: normalizeChapaPhone(customer.phone) }
+    : {}),
 });
 
 const normalizeVerificationStatus = (value) => {

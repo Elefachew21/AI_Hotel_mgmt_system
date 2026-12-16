@@ -9,16 +9,22 @@ import {
 } from "../controllers/publicRestaurant.controller.js";
 import { getPublicOrderTracking, getPublicRestaurantBill, requestRestaurantBill } from "../controllers/restaurantWorkflow.controller.js";
 import { submitRestaurant } from "../controllers/alternativePayment.controller.js";
+import { createPublic as createTableReservation, getPublic as getTableReservation } from "../controllers/restaurantTableReservation.controller.js";
 
 import { validate } from "../middleware/validate.js";
+import { allowPublicImageEmbedding } from "../middleware/publicImageHeaders.js";
 
 import {
   tableTokenParamsSchema,
   createOrderSessionSchema,
   createFoodOrderSchema
+  ,restaurantTableReservationSchema, restaurantTableReservationParamsSchema
 } from "../utils/validation/restaurant.validation.js";
 
 const router = express.Router();
+
+router.post("/reservations", validate(restaurantTableReservationSchema), createTableReservation);
+router.get("/reservations/:token", validate(restaurantTableReservationParamsSchema, "params"), getTableReservation);
 
 router.get(
   "/tables/:token",
@@ -30,8 +36,8 @@ router.get(
   "/menu",
   getPublicMenu
 );
-router.get("/menu-items/:id/images/:assetId/:variant", getPublicMenuImage);
-router.get("/menu-items/:id/images/:assetId", getPublicMenuImage);
+router.get("/menu-items/:id/images/:assetId/:variant", allowPublicImageEmbedding, getPublicMenuImage);
+router.get("/menu-items/:id/images/:assetId", allowPublicImageEmbedding, getPublicMenuImage);
 
 router.post(
   "/order-sessions",

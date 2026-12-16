@@ -79,7 +79,7 @@ export const startOrderSession = async (req, res, next) => {
         body: {
           success: true,
           message: "Order session created successfully",
-          data: toPlain(await createOrderSession(req.body.tableToken, idempotency)),
+          data: toPlain(await createOrderSession(req.body, idempotency)),
         },
       }),
     });

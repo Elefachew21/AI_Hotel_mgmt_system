@@ -8,6 +8,8 @@ const reviewSchema = new mongoose.Schema({
   rating: { type: Number, required: true, min: 1, max: 5 },
   comment: { type: String, required: true, trim: true, minlength: 10, maxlength: 2000 },
   foodQuality: { type: Number, min: 1, max: 5, default: null },
+  cleanliness: { type: Number, min: 1, max: 5, default: null },
+  roomExperience: { type: Number, min: 1, max: 5, default: null },
   service: { type: Number, min: 1, max: 5, default: null },
   experience: { type: Number, min: 1, max: 5, default: null },
   status: { type: String, enum: ["PENDING", "APPROVED", "REJECTED", "HIDDEN"], default: "PENDING", index: true },

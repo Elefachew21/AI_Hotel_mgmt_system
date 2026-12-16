@@ -14,6 +14,7 @@ import {
   menuImage,
 } from "../controllers/restaurantManagement.controller.js";
 import { assignRestaurantWaiter, listRestaurantAssignments, listRestaurantWaiters } from "../controllers/restaurantWorkflow.controller.js";
+import { list as listTableReservations, update as updateTableReservation } from "../controllers/restaurantTableReservation.controller.js";
 import { validateParams } from "../middleware/validateParams.js";
 import {authenticate} from "../middleware/authenticate.js";
 import {authorizePermission} from "../middleware/authorize.js";
@@ -31,6 +32,7 @@ import {
   restaurantOrderParamsSchema,
   chargeRestaurantOrderSchema,
   recipeUpdateSchema,
+  restaurantReservationIdParamsSchema, restaurantTableReservationUpdateSchema,
 } from "../utils/validation/restaurant.validation.js";
 
 const router = express.Router();
@@ -45,6 +47,11 @@ router.post(
 );
 
 router.use(authenticate);
+
+router.get("/waiter-assignments", authorizePermission("restaurant:waiters:assign"), listRestaurantAssignments);
+router.get("/waiters", authorizePermission("restaurant:waiters:assign"), listRestaurantWaiters);
+router.post("/tables/:tableId/waiter", authorizePermission("restaurant:waiters:assign"), assignRestaurantWaiter);
+
 router.use(authorizePermission("restaurant:manage"));
 
 router.post(
@@ -67,9 +74,8 @@ router.patch(
 
 router.post("/tables/:id/regenerate-token", validateParams(tableParamsSchema), regenerateTableToken);
 
-router.get("/waiter-assignments", listRestaurantAssignments);
-router.get("/waiters", listRestaurantWaiters);
-router.post("/tables/:tableId/waiter", assignRestaurantWaiter);
+router.get("/table-reservations", listTableReservations);
+router.patch("/table-reservations/:id", validateParams(restaurantReservationIdParamsSchema), validate(restaurantTableReservationUpdateSchema), updateTableReservation);
 
 router.post(
   "/menu-items",

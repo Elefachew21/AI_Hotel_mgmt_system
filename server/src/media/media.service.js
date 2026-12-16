@@ -14,6 +14,13 @@ const serviceError = (message, statusCode = 400) => Object.assign(new Error(mess
 const dbOptions = (session) => session ? { session } : {};
 const querySession = (query, session) => session ? query.session(session) : query;
 
+export const buildLegacyImageMetadata = ({ asset, url }) => {
+  const original = asset?.variants?.find((variant) => variant.purpose === "ORIGINAL");
+  const display = asset?.variants?.find((variant) => variant.purpose === "DISPLAY") || original;
+  const mimeType = original?.mimeType || asset?.mimeType || display?.mimeType || "image/jpeg";
+  return { url, publicId: original?.providerAssetId || asset?.providerAssetId || display?.providerAssetId || original?.storageKey || asset?.storageKey || null, format: mimeType.split("/")[1] || null, width: original?.width || display?.width || null, height: original?.height || display?.height || null };
+};
+
 const createDerivatives = async (buffer) => {
   let metadata;
   try { metadata = await sharp(buffer, { failOn: "error" }).metadata(); } catch (_error) { throw serviceError("Image content is malformed or unsupported", 400); }
