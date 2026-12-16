@@ -16,9 +16,11 @@ import PublicRestaurantPage from '../features/public/pages/PublicRestaurantPage'
 import PublicAboutPage from '../features/public/pages/PublicAboutPage';
 import PublicFoodPage from '../features/public/pages/PublicFoodPage';
 import PublicRestaurantOrderPage from '../features/public/pages/PublicRestaurantOrderPage';
+import PublicRestaurantReservationPage from '../features/public/pages/PublicRestaurantReservationPage';
 import PublicRestaurantCheckoutPage from '../features/public/pages/PublicRestaurantCheckoutPage';
 import PublicRestaurantOrderingPage from '../features/public/pages/PublicRestaurantOrderingPage';
 import RestaurantTablesPage from '../features/restaurant/pages/RestaurantTablesPage';
+import RestaurantReservationsPage from '../features/restaurant/pages/RestaurantReservationsPage';
 import RestaurantWaiterAssignmentsPage from '../features/restaurant/pages/RestaurantWaiterAssignmentsPage';
 import RecipeManagementPage from '../features/restaurant/pages/RecipeManagementPage';
 import PublicContentPage from '../features/public/pages/PublicContentPage';
@@ -51,11 +53,11 @@ import KitchenPage from '../features/restaurant/pages/KitchenPage';
 import WaiterPage from '../features/restaurant/pages/WaiterPage';
 import ContentManagementPage from '../features/content/pages/ContentManagementPage';
 import InventoryPage from '../features/inventory/pages/InventoryPage';
+import ReportsPage from '../features/reports/pages/ReportsPage';
 import CustomersPage from '../features/customers/pages/CustomersPage';
 import AuditHistoryPage from '../features/audit/pages/AuditHistoryPage';
 import InquiryManagementPage from '../features/staff/pages/InquiryManagementPage';
 import ReviewModerationPage from '../features/staff/pages/ReviewModerationPage';
-import ReviewInsightsPage from '../features/staff/pages/ReviewInsightsPage';
 import GuestReviewsPage from '../features/guest/pages/GuestReviewsPage';
 import {
   StaffProfilePage,
@@ -131,6 +133,7 @@ export const router = createBrowserRouter([
     element: <PublicRestaurantCheckoutPage />,
   },
   { path: '/restaurant/orders/:token', element: <PublicRestaurantOrderPage /> },
+  { path: '/restaurant/reservations/:token', element: <PublicRestaurantReservationPage /> },
   { path: '/inquiries/:reference', element: <PublicInquiryPage /> },
   {
     path: '/restaurant/order/:tableToken',
@@ -195,7 +198,7 @@ export const router = createBrowserRouter([
               },
               {
                 element: <ProtectedRoute requiredPermissions={['reviews:moderate']} />,
-                children: [{ path: '/staff/reviews', element: <ReviewModerationPage /> }, { path: '/staff/reviews/insights', element: <ReviewInsightsPage /> }],
+                children: [{ path: '/staff/reviews', element: <ReviewModerationPage /> }],
               },
               {
                 element: (
@@ -207,6 +210,7 @@ export const router = createBrowserRouter([
                   { path: '/staff/inventory', element: <InventoryPage /> },
                 ],
               },
+              { element: <ProtectedRoute requiredAnyPermissions={['folios:read', 'payments:create', 'inventory:items:read', 'inventory:movements:read']} />, children: [{ path: '/staff/reports', element: <ReportsPage /> }, { path: '/staff/reports/revenue', element: <ReportsPage view="revenue" /> }, { path: '/staff/reports/inventory', element: <ReportsPage view="inventory" /> }] },
               {
                 element: (
                   <ProtectedRoute requiredPermissions={['room-types:read']} />
@@ -224,11 +228,15 @@ export const router = createBrowserRouter([
                     path: '/staff/restaurant/tables',
                     element: <RestaurantTablesPage />,
                   },
+                  {
+                    path: '/staff/restaurant/reservations',
+                    element: <RestaurantReservationsPage />,
+                  },
                 ],
               },
               {
                 element: (
-                  <ProtectedRoute requiredPermissions={['restaurant:manage']} />
+                  <ProtectedRoute requiredPermissions={['restaurant:waiters:assign']} />
                 ),
                 children: [
                   {

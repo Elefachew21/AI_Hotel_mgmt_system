@@ -38,9 +38,9 @@ export default function AuthInitializer({ children }) {
             forceRefetch: true,
           }),
         ).unwrap()
-      } catch {
+      } catch (error) {
         dispatch(clearAuth())
-        removeRefreshToken()
+        if (error?.status === 401 || error?.status === 403) removeRefreshToken()
       } finally {
         dispatch(setInitializing(false))
       }

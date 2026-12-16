@@ -40,7 +40,13 @@ export const roomsApi = baseApi.injectEndpoints({
       query: () => '/public/room-types',
     }),
     createRoomType: builder.mutation({
-      query: (body) => ({ url: '/room-types', method: 'POST', body }),
+      query: ({ file, ...values }) => {
+        if (!file) return { url: '/room-types', method: 'POST', body: values }
+        const body = new FormData()
+        Object.entries(values).forEach(([key, value]) => body.append(key, Array.isArray(value) ? JSON.stringify(value) : value ?? ''))
+        body.append('image', file)
+        return { url: '/room-types', method: 'POST', body }
+      },
       invalidatesTags: ['RoomType', 'Room'],
     }),
     updateRoomTypeStatus: builder.mutation({

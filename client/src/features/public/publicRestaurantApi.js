@@ -6,7 +6,8 @@ export const publicRestaurantApi = baseApi.injectEndpoints({
       query: () => '/public/restaurant/menu',
       providesTags: ['PublicContent'],
     }),
+    getPublicRestaurantTableReservation: builder.query({ query: (token) => `/public/restaurant/reservations/${token}` }),
   }),
 })
 
-export const { useGetPublicMenuQuery } = publicRestaurantApi
+export const { useGetPublicMenuQuery, useGetPublicRestaurantTableReservationQuery } = publicRestaurantApi

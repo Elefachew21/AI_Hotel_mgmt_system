@@ -6,6 +6,8 @@ const makeMenuForm = ({ values, file, removeImage = false }) => {
   if (values.description.trim()) body.append('description', values.description)
   body.append('category', values.category)
   body.append('price', values.price)
+  if (values.isActive !== undefined) body.append('isActive', String(values.isActive))
+  if (values.isAvailable !== undefined) body.append('isAvailable', String(values.isAvailable))
   if (file) body.append('image', file)
   if (removeImage) body.append('removeImage', 'true')
   return body
