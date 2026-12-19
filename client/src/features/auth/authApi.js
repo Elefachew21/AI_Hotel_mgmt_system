@@ -59,6 +59,26 @@ export const authApi = baseApi.injectEndpoints({
       },
     }),
 
+    updateMe: builder.mutation({
+      query: (body) => ({ url: '/auth/me', method: 'PATCH', body }),
+      invalidatesTags: ['Auth'],
+      async onQueryStarted(_, { dispatch, getState, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled
+          // PATCH /me intentionally returns only the editable profile. Preserve
+          // the existing authorization snapshot until the invalidated /me query
+          // refreshes it; otherwise staff briefly become role-less and the
+          // workspace guard redirects them to /forbidden after a successful save.
+          const currentAuth = getState().auth
+          dispatch(setProfile({ user: data.data.user, role: currentAuth.role, permissions: currentAuth.permissions }))
+        } catch { /* caller displays the failure */ }
+      },
+    }),
+
+    changePassword: builder.mutation({
+      query: (body) => ({ url: '/auth/change-password', method: 'PATCH', body }),
+    }),
+
     refresh: builder.mutation({
       query: () => ({
         url: '/auth/refresh',
@@ -111,6 +131,8 @@ export const {
   useResetPasswordMutation,
   useGetMeQuery,
   useLazyGetMeQuery,
+  useUpdateMeMutation,
+  useChangePasswordMutation,
   useRefreshMutation,
   useLogoutMutation,
   useLogoutAllMutation,

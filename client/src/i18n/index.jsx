@@ -6,6 +6,7 @@ import { roomAssignmentResources } from './roomAssignmentResources'
 import { reservationResources } from './reservationResources'
 import { roomWorkflowResources } from './roomWorkflowResources'
 import { roomTypeResources } from './roomTypeResources'
+import { bedTypeResources } from './bedTypeResources'
 import { reservationCrudResources } from './reservationCrudResources'
 import { publicResources } from './publicResources'
 import { housekeepingResources } from './housekeepingResources'
@@ -17,7 +18,7 @@ import { dashboardResources } from './dashboardResources'
 import { publicContentResources } from './publicContentResources'
 import { dashboardSummaryResources } from './dashboardSummaryResources'
 import { dashboardRoleResources } from './dashboardRoleResources'
-import { reportsResources } from './reportsResources'
+import { reportsResources } from './reportsResourcesClean'
 import { guestReservationResources } from './guestReservationResources'
 import { roomTypeMediaResources } from './roomTypeMediaResources'
 import { restaurantMenuResources } from './restaurantMenuResources'
@@ -43,15 +44,20 @@ import { contactResources } from './contactResources'
 import { reviewResources } from './reviewResources'
 import { restaurantReviewResources } from './restaurantReviewResources'
 import { inquiryResources } from './inquiryResources'
+import { guestPreferencesResources } from './guestPreferencesResources'
+import { guestPortalResources } from './guestPortalResources'
+import { guestProfileResources } from './guestProfileResources'
+import { publicRestaurantResources } from './publicRestaurantResources'
 
 const I18nContext = createContext(null)
 const getValue = (source, path) => path.split('.').reduce((value, key) => value?.[key], source)
-const resourceOrder = [reportsResources, reviewResources, restaurantReviewResources, contactResources, authRecoveryResources, waiterResources, delegationResources, staffSettingsResources, roleResources, kitchenResources, reservationWorkspaceResources, paymentReturnResources, customerActionResources, customerResources, inventoryResources, guestReservationResources, groupReservationResources, roomTypeMediaResources, restaurantMenuResources, contentResources, restaurantContentResources, galleryResources, filterResources, roomResources, roomAssignmentResources, roomWorkflowResources, roomTypeResources, reservationCrudResources, reservationResources, reservationLifecycleResources, dashboardResources, dashboardSummaryResources, publicContentResources, publicResources, housekeepingResources, maintenanceResources, financeResources, financeActionResources]
+const resourceOrder = [publicRestaurantResources, guestPortalResources, reportsResources, reviewResources, restaurantReviewResources, contactResources, authRecoveryResources, waiterResources, delegationResources, staffSettingsResources, roleResources, kitchenResources, reservationWorkspaceResources, paymentReturnResources, customerActionResources, customerResources, inventoryResources, guestReservationResources, guestPreferencesResources, groupReservationResources, roomTypeMediaResources, restaurantMenuResources, contentResources, restaurantContentResources, galleryResources, filterResources, roomResources, roomAssignmentResources, roomWorkflowResources, roomTypeResources, bedTypeResources, reservationCrudResources, reservationResources, reservationLifecycleResources, dashboardResources, dashboardSummaryResources, publicContentResources, publicResources, housekeepingResources, maintenanceResources, financeResources, financeActionResources]
 resourceOrder.unshift(groupWorkspaceResources)
 resourceOrder.unshift(inquiryResources)
 resourceOrder.unshift(dashboardRoleResources)
 resourceOrder.unshift(guestBookingResources)
 resourceOrder.unshift(auditResources)
+resourceOrder.unshift(guestProfileResources)
 const getInitialLanguage = () => { let storedLanguage = null; try { storedLanguage = window.localStorage.getItem(LANGUAGE_STORAGE_KEY) } catch { /* storage may be unavailable */ }; const language = supportedLanguages.includes(storedLanguage) ? storedLanguage : 'en'; if (typeof document !== 'undefined') document.documentElement.lang = language; return language }
 
 export function I18nProvider({ children }) {

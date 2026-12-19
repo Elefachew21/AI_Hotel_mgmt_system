@@ -62,10 +62,22 @@ export const roomsApi = baseApi.injectEndpoints({
       invalidatesTags: ['RoomType'],
     }),
     listBedTypes: builder.query({
-      query: () => '/bed-types',
+      query: ({ includeInactive = false } = {}) => `/bed-types?includeInactive=${includeInactive}`,
       providesTags: ['BedType'],
+    }),
+    createBedType: builder.mutation({
+      query: (body) => ({ url: '/bed-types', method: 'POST', body }),
+      invalidatesTags: ['BedType'],
+    }),
+    updateBedType: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/bed-types/${id}`, method: 'PATCH', body }),
+      invalidatesTags: ['BedType'],
+    }),
+    updateBedTypeStatus: builder.mutation({
+      query: ({ id, isActive }) => ({ url: `/bed-types/${id}/status`, method: 'PATCH', body: { isActive } }),
+      invalidatesTags: ['BedType', 'RoomType'],
     }),
   }),
 })
 
-export const { useListRoomsQuery, useGetRoomQuery, useCreateRoomMutation, useUpdateRoomMutation, useAssignHousekeeperMutation, useListRoomTypesQuery, useListPublicRoomTypesQuery, useListBedTypesQuery, useCreateRoomTypeMutation, useUpdateRoomTypeStatusMutation, useUploadRoomTypeImageMutation, useRemoveRoomTypeImageMutation } = roomsApi
+export const { useListRoomsQuery, useGetRoomQuery, useCreateRoomMutation, useUpdateRoomMutation, useAssignHousekeeperMutation, useListRoomTypesQuery, useListPublicRoomTypesQuery, useListBedTypesQuery, useCreateBedTypeMutation, useUpdateBedTypeMutation, useUpdateBedTypeStatusMutation, useCreateRoomTypeMutation, useUpdateRoomTypeStatusMutation, useUploadRoomTypeImageMutation, useRemoveRoomTypeImageMutation } = roomsApi

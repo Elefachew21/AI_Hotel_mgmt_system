@@ -1,0 +1,68 @@
+export const guestProfileResources = {
+  en: {
+    guestProfile: {
+      edit: 'Edit profile',
+      save: 'Save changes',
+      cancel: 'Cancel',
+      firstName: 'First name',
+      lastName: 'Last name',
+      phone: 'Phone number',
+      image: 'Profile image',
+      chooseImage: 'Choose image',
+      replaceImage: 'Replace image',
+      removeImage: 'Remove image',
+      imageHelp: 'JPEG, PNG, GIF, or WEBP up to 5 MB.',
+      imagePreview: 'Selected profile image preview',
+      password: 'Change password',
+      currentPassword: 'Current password',
+      newPassword: 'New password',
+      confirmPassword: 'Confirm new password',
+      passwordRule:
+        'Use at least 8 characters with uppercase, lowercase, number, and special character.',
+      changePassword: 'Change password',
+      saving: 'Saving...',
+      saved: 'Profile updated successfully.',
+      passwordChanged: 'Password changed. Please sign in again.',
+      error: 'Your profile could not be updated.',
+      passwordError: 'Your password could not be changed.',
+      invalidImage: 'Choose a supported image up to 5 MB.',
+      removeConfirm: 'Remove your profile image?',
+      active: 'Active',
+    },
+  },
+
+  am: {
+    guestProfile: {
+      edit: 'የመገለጫ መረጃን አርም',
+      save: 'ለውጦችን አስቀምጥ',
+      cancel: 'ይቅር',
+      firstName: 'ስም',
+      lastName: 'የአባት ስም',
+      phone: 'ስልክ ቁጥር',
+
+      image: 'የመገለጫ ፎቶ',
+      chooseImage: 'ፎቶ ምረጥ',
+      replaceImage: 'ፎቶ ቀይር',
+      removeImage: 'ፎቶ አስወግድ',
+      imageHelp: 'JPEG፣ PNG፣ GIF ወይም WEBP ፎቶ እስከ 5 MB መጠን ድረስ መጠቀም ይችላሉ።',
+      imagePreview: 'የመገለጫ ፎቶ ቅድመ እይታ',
+
+      password: 'የይለፍ ቃል ቅንብሮች',
+      currentPassword: 'አሁን ያለው የይለፍ ቃል',
+      newPassword: 'አዲስ የይለፍ ቃል',
+      confirmPassword: 'አዲሱን የይለፍ ቃል ያረጋግጡ',
+      passwordRule:
+        'የይለፍ ቃሉ ቢያንስ 8 ቁምፊዎችን፣ አንድ ትልቅ ፊደል፣ አንድ ትንሽ ፊደል፣ አንድ ቁጥር እና አንድ ልዩ ምልክት ማካተት አለበት።',
+      changePassword: 'የይለፍ ቃል ቀይር',
+
+      saving: 'በማስቀመጥ ላይ...',
+      saved: 'የመገለጫ ለውጦችዎ በተሳካ ሁኔታ ተቀምጠዋል።',
+      passwordChanged: 'የይለፍ ቃልዎ በተሳካ ሁኔታ ተቀይሯል።',
+      error: 'የመገለጫ ለውጦችን ማስቀመጥ አልተቻለም።',
+      passwordError: 'የይለፍ ቃሉን መቀየር አልተቻለም።',
+      invalidImage: 'እባክዎ የሚደገፍ የፎቶ ቅርጸት ይምረጡ።',
+      removeConfirm: 'የመገለጫ ፎቶዎን ማስወገድ ይፈልጋሉ?',
+      active: 'ንቁ',
+    },
+  },
+};

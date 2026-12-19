@@ -34,8 +34,8 @@ import GuestPortalLayout from '../features/guest/layouts/GuestPortalLayout';
 import GuestDashboardPage from '../features/guest/pages/GuestDashboardPage';
 import GuestProfilePage from '../features/guest/pages/GuestProfilePage';
 import GuestReservationsPage from '../features/guest/pages/GuestReservationsPage';
-import GuestUnavailablePage from '../features/guest/pages/GuestUnavailablePage';
 import GuestBookingPage from '../features/guest/pages/GuestBookingPage';
+import GuestPreferencesPage from '../features/guest/pages/GuestPreferencesPage';
 import ChapaReturnPage from '../features/guest/pages/ChapaReturnPage';
 import GroupChapaReturnPage from '../features/finance/pages/GroupChapaReturnPage';
 import StaffChapaReturnPage from '../features/finance/pages/StaffChapaReturnPage';
@@ -44,6 +44,7 @@ import RoomsPage from '../features/rooms/pages/RoomsPage';
 import ReservationsPage from '../features/reservations/pages/ReservationsPage';
 import GroupReservationsPage from '../features/reservations/pages/GroupReservationsPage';
 import RoomTypesPage from '../features/rooms/pages/RoomTypesPage';
+import BedTypesPage from '../features/rooms/pages/BedTypesPage';
 import HousekeepingPage from '../features/housekeeping/pages/HousekeepingPage';
 import MaintenancePage from '../features/maintenance/pages/MaintenancePage';
 import FinancePage from '../features/finance/pages/FinancePage';
@@ -53,14 +54,13 @@ import KitchenPage from '../features/restaurant/pages/KitchenPage';
 import WaiterPage from '../features/restaurant/pages/WaiterPage';
 import ContentManagementPage from '../features/content/pages/ContentManagementPage';
 import InventoryPage from '../features/inventory/pages/InventoryPage';
-import ReportsPage from '../features/reports/pages/ReportsPage';
+import ReportsPage from '../features/reports/pages/ReportsDashboardPage';
 import CustomersPage from '../features/customers/pages/CustomersPage';
 import AuditHistoryPage from '../features/audit/pages/AuditHistoryPage';
 import InquiryManagementPage from '../features/staff/pages/InquiryManagementPage';
 import ReviewModerationPage from '../features/staff/pages/ReviewModerationPage';
 import GuestReviewsPage from '../features/guest/pages/GuestReviewsPage';
 import {
-  StaffProfilePage,
   StaffPreferencesPage,
   StaffSettingsPage,
 } from '../features/staff/pages/StaffAccountPage';
@@ -155,9 +155,10 @@ export const router = createBrowserRouter([
             path: '/guest/reservations/:id',
             element: <GuestReservationsPage />,
           },
+          { path: '/guest/book', element: <GuestBookingPage /> },
           { path: '/guest/profile', element: <GuestProfilePage /> },
           { path: '/guest/reviews', element: <GuestReviewsPage /> },
-          { path: '/guest/preferences', element: <GuestUnavailablePage /> },
+          { path: '/guest/preferences', element: <GuestPreferencesPage /> },
         ],
       },
     ],
@@ -173,7 +174,7 @@ export const router = createBrowserRouter([
             element: <StaffWorkspaceLayout />,
             children: [
               { path: '/staff', element: <DashboardPage /> },
-              { path: '/staff/profile', element: <StaffProfilePage /> },
+              { path: '/staff/profile', element: <GuestProfilePage staffMode /> },
               { path: '/staff/preferences', element: <StaffPreferencesPage /> },
               {
                 element: (
@@ -211,12 +212,21 @@ export const router = createBrowserRouter([
                 ],
               },
               { element: <ProtectedRoute requiredAnyPermissions={['folios:read', 'payments:create', 'inventory:items:read', 'inventory:movements:read']} />, children: [{ path: '/staff/reports', element: <ReportsPage /> }, { path: '/staff/reports/revenue', element: <ReportsPage view="revenue" /> }, { path: '/staff/reports/inventory', element: <ReportsPage view="inventory" /> }] },
+              { element: <ProtectedRoute requiredPermissions={['reports:sentiment:read']} />, children: [{ path: '/staff/reports/sentiment', element: <ReportsPage view="sentiment" /> }] },
               {
                 element: (
                   <ProtectedRoute requiredPermissions={['room-types:read']} />
                 ),
                 children: [
                   { path: '/staff/room-types', element: <RoomTypesPage /> },
+                ],
+              },
+              {
+                element: (
+                  <ProtectedRoute requiredAnyPermissions={['bed-types:read', 'bed-types:create', 'bed-types:update']} />
+                ),
+                children: [
+                  { path: '/staff/bed-types', element: <BedTypesPage /> },
                 ],
               },
               {
