@@ -31,7 +31,7 @@ const itemQuery = (query) => {
   const filter = {};
   if (query.category) filter.category = query.category;
   if (query.isActive !== undefined) filter.isActive = query.isActive === "true";
-  if (query.lowStock === "true") filter.lowStockActive = true;
+  if (query.lowStock === "true") filter.$expr = { $lte: ["$quantityOnHand", "$reorderLevel"] };
   if (query.search) filter.$or = [{ name: { $regex: query.search, $options: "i" } }, { sku: { $regex: query.search, $options: "i" } }];
   return filter;
 };
@@ -43,7 +43,7 @@ export const createItem = async ({ actor, data }) => {
   return created;
 };
 
-export const listItems = async (query = {}) => { const { page, limit, skip } = pagination(query); const filter = itemQuery(query); const [items, total] = await Promise.all([InventoryItem.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit), InventoryItem.countDocuments(filter)]); return { items, pagination: { page, limit, total, pages: Math.ceil(total / limit) } }; };
+export const listItems = async (query = {}) => { const { page, limit, skip } = pagination(query); const filter = itemQuery(query); const [items, total] = await Promise.all([InventoryItem.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit), InventoryItem.countDocuments(filter)]); items.forEach((item) => { item.lowStockActive = number(item.quantityOnHand) <= number(item.reorderLevel); }); return { items, pagination: { page, limit, total, pages: Math.ceil(total / limit) } }; };
 export const getItem = async (itemId) => { const item = await InventoryItem.findById(id(itemId, "Inventory item")); if (!item) throw error("Inventory item not found", 404); return item; };
 
 export const updateItem = async ({ actor, itemId, data }) => {
@@ -52,6 +52,7 @@ export const updateItem = async ({ actor, itemId, data }) => {
   if (data.isActive === false && number(item.quantityOnHand) > 0) throw error("Inventory item with stock cannot be deactivated", 409);
   if (data.isActive === true) item.isActive = true;
   for (const key of ["name", "category", "description", "unit", "reorderLevel", "densityGramsPerMl"]) if (data[key] !== undefined) item[key] = ["reorderLevel", "densityGramsPerMl"].includes(key) && data[key] !== null && data[key] !== "" ? decimal(data[key]) : data[key];
+  item.lowStockActive = number(item.quantityOnHand) <= number(item.reorderLevel);
   if (data.isActive !== undefined) item.isActive = data.isActive;
   item.updatedBy = actor.id;
   await item.save();

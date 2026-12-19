@@ -24,6 +24,7 @@ import publicRoomTypeRoutes from "./routes/publicRoomType.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
   import auditLogRoutes from "./routes/auditLog.routes.js";
 import guestReservationRoutes from "./routes/guestReservation.routes.js";
+import guestPreferencesRoutes from "./routes/guestPreferences.routes.js";
 import contentRoutes from "./routes/content.routes.js";
 import publicContentRoutes from "./routes/publicContent.routes.js";
 import operationalSettingsRoutes from "./routes/operationalSettings.routes.js";
@@ -66,6 +67,7 @@ app.use("/api/bed-types", bedTypeRouter);
 // Reservation API Routing
 app.use("/api/reservations", reservationRoutes);
 app.use("/api/guest/reservations", guestReservationRoutes);
+app.use("/api/guest/preferences", guestPreferencesRoutes);
 app.use("/api/content", contentRoutes);
 app.use("/api/public/content", publicContentRoutes);
 app.use("/api/group-reservations", groupReservationRoutes);

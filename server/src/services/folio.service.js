@@ -166,7 +166,8 @@ const lockFolioForFinancialOperation = async (folio, session, { allowClosed = fa
         millisecondsPerDay
     );
 
-    const total = nights * reservation.pricePerNight;
+    // The reservation total is locked with configured tax and service charge.
+    const total = Number(reservation.totalAmount ?? (nights * reservation.pricePerNight));
 
     const [folioItem] = await FolioItem.create(
       [
@@ -175,7 +176,7 @@ const lockFolioForFinancialOperation = async (folio, session, { allowClosed = fa
           type: "ROOM",
           description: `Room charge for ${nights} night(s)`,
           quantity: nights,
-          unitPrice: reservation.pricePerNight,
+          unitPrice: Number((total / nights).toFixed(2)),
           total,
           sourceType: "ROOM",
           sourceId: reservation.room,

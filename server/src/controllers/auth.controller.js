@@ -2,6 +2,9 @@ import {
   createUser,
   findUserByEmail,
   comparePassword,
+  getAuthenticatedProfile,
+  updateAuthenticatedProfile,
+  changeAuthenticatedPassword,
 } from "../services/auth.service.js";
 import { generateAccessToken } from "../services/token.service.js";
 import {
@@ -10,6 +13,8 @@ import {
   revokeAllRefreshSessions,
 } from "../services/refreshToken.service.js";
 import User from "../models/User.js";
+import MediaReference from "../models/MediaReference.js";
+import { readMediaAsset } from "../media/delivery/media.delivery.service.js";
 
 import { rotateRefreshToken } from "../services/refreshToken.service.js";
 import { deliverOtp } from "../services/otpDelivery.service.js";
@@ -317,16 +322,12 @@ const me = async (req, res, next) => {
       });
     }
 
+    const profile = await getAuthenticatedProfile(req.user.id);
     return res.status(200).json({
       success: true,
       data: {
         user: {
-          id: user._id,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          email: user.email,
-          phone: user.phone,
-          status: user.status,
+          ...profile,
         },
         role: {
           id: user.roleRef._id,
@@ -342,6 +343,31 @@ const me = async (req, res, next) => {
   }
 };
 
+const updateMe = async (req, res, next) => {
+  try {
+    const profile = await updateAuthenticatedProfile({ userId: req.user.id, data: req.body, file: req.profileImageFile });
+    return res.status(200).json({ success: true, message: "Profile updated successfully", data: { user: profile } });
+  } catch (error) { return next(error); }
+};
+
+const changePassword = async (req, res, next) => {
+  try {
+    const result = await changeAuthenticatedPassword({ userId: req.user.id, currentPassword: req.body.currentPassword, newPassword: req.body.newPassword });
+    return res.status(200).json({ success: true, message: result.message });
+  } catch (error) { return next(error); }
+};
+
+const profileImage = async (req, res, next) => {
+  try {
+    const reference = await MediaReference.findOne({ mediaAsset: req.params.assetId, ownerType: "User", ownerId: req.user.id, purpose: "PROFILE_IMAGE" }).lean();
+    if (!reference) return res.status(404).json({ success: false, message: "Profile image not found" });
+    const result = await readMediaAsset(reference.mediaAsset, req.params.variant || "DISPLAY");
+    res.set("Content-Type", result.variant.mimeType);
+    res.set("Cache-Control", "private, max-age=300");
+    return res.send(result.buffer);
+  } catch (error) { return next(error); }
+};
+
 export {
   register,
   login,
@@ -353,4 +379,7 @@ export {
   resetPasswordController,
   refresh,
   me,
+  updateMe,
+  changePassword,
+  profileImage,
 };

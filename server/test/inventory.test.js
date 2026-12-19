@@ -93,12 +93,38 @@ describe("inventory transactional stock operations", () => {
     expect(Number((await InventoryItem.findById(item._id)).quantityOnHand.toString())).toBeGreaterThanOrEqual(0);
   });
 
-  it("supports pagination and low-stock filtering", async () => {
-    await makeItem({ sku: "LOW-1", quantityOnHand: "1", reorderLevel: "2" });
-    await makeItem({ sku: "OK-1", quantityOnHand: "5", reorderLevel: "2" });
-    const result = await listItems({ lowStock: "true", page: "1", limit: "10" });
-    expect(result.items).toHaveLength(1);
-    expect(result.items[0].sku).toBe("LOW-1");
+  it("uses live decimal quantity and reorder values for low-stock filtering", async () => {
+    await makeItem({ name: "Beef", sku: "INV_012", category: "Fasting Food", unit: "KG", quantityOnHand: "14.125", reorderLevel: "15" });
+    await makeItem({ sku: "EQUAL-1", quantityOnHand: "5", reorderLevel: "5" });
+    await makeItem({ sku: "ABOVE-1", quantityOnHand: "5.001", reorderLevel: "5" });
+    await makeItem({ sku: "ZERO-1", quantityOnHand: "0", reorderLevel: "1" });
+    await makeItem({ sku: "INACTIVE-1", quantityOnHand: "1", reorderLevel: "2", isActive: false });
+    await InventoryItem.collection.insertOne({
+      name: "Missing reorder",
+      sku: "MISSING-REORDER",
+      category: "TEST",
+      unit: "UNIT",
+      quantityOnHand: mongoose.Types.Decimal128.fromString("0"),
+      isActive: true,
+      createdBy: new mongoose.Types.ObjectId(),
+      updatedBy: new mongoose.Types.ObjectId(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const allLow = await listItems({ lowStock: "true", page: "1", limit: "2" });
+    expect(allLow.pagination.total).toBe(4);
+    expect(allLow.pagination.pages).toBe(2);
+    expect(allLow.items).toHaveLength(2);
+
+    const activeLow = await listItems({ lowStock: "true", isActive: "true", page: "1", limit: "20" });
+    expect(activeLow.pagination.total).toBe(3);
+    expect(activeLow.items.map((item) => item.sku)).toEqual(expect.arrayContaining(["INV_012", "EQUAL-1", "ZERO-1"]));
+    expect(activeLow.items).not.toEqual(expect.arrayContaining([expect.objectContaining({ sku: "ABOVE-1" }), expect.objectContaining({ sku: "MISSING-REORDER" })]));
+
+    const beef = await listItems({ lowStock: "true", search: "INV_012", category: "Fasting Food", isActive: "true", page: "1", limit: "20" });
+    expect(beef.pagination.total).toBe(1);
+    expect(beef.items[0]).toMatchObject({ sku: "INV_012", category: "Fasting Food" });
   });
 
   it("notifies management when stock crosses down to the reorder level", async () => {

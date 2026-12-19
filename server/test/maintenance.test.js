@@ -16,7 +16,7 @@ import { generateAccessToken } from "../src/services/token.service.js";
 import fs from "node:fs/promises";
 import { maintenanceStoragePath } from "../src/middleware/maintenanceUpload.js";
 import { initializeSocket } from "../src/config/socket.js";
-import { assignMaintenanceRequest, completeMaintenanceRequest, createMaintenanceRequest, decideMaintenance, startMaintenanceRequest } from "../src/services/maintenance.service.js";
+import { assignMaintenanceRequest, cancelMaintenanceRequest, completeMaintenanceRequest, createMaintenanceRequest, decideMaintenance, startMaintenanceRequest } from "../src/services/maintenance.service.js";
 import sharp from "sharp";
 
 const permission = async (key) => Permission.findOneAndUpdate({ key }, { $set: { key, name: key, module: "Maintenance", description: key, isActive: true } }, { upsert: true, new: true });
@@ -91,6 +91,41 @@ describe("maintenance MVP", () => {
     const started = await startMaintenanceRequest({ actor: actor(technician, "MAINTENANCE_TECHNICIAN"), id: assigned._id });
     expect(started.status).toBe("IN_PROGRESS"); const completed = await completeMaintenanceRequest({ actor: actor(technician, "MAINTENANCE_TECHNICIAN"), id: started._id, resolutionNotes: "Fixed" });
     expect(completed.status).toBe("COMPLETED"); expect((await Room.findById(testRoom._id)).status).toBe("DIRTY");
+  });
+
+  it("keeps CRITICAL review gates and technician assignment ownership intact", async () => {
+    const managerRole = await role("MANAGER", ["maintenance:create", "maintenance:assign"], true);
+    const technicianRole = await role("MAINTENANCE_TECHNICIAN", ["maintenance:start", "maintenance:complete", "maintenance:work"], true);
+    const manager = await user("gate-manager", managerRole);
+    const assignedTechnician = await user("assigned-technician", technicianRole);
+    const otherTechnician = await user("other-technician", technicianRole);
+    const workerActor = (u) => ({
+      ...actor(u, "MAINTENANCE_TECHNICIAN"),
+      roleRef: {
+        ...actor(u, "MAINTENANCE_TECHNICIAN").roleRef,
+        permissions: ["maintenance:start", "maintenance:complete", "maintenance:work"].map((key) => ({ key, isActive: true })),
+      },
+    });
+
+    const minorRoom = await room();
+    const minor = await createMaintenanceRequest({ actor: actor(manager, "MANAGER"), roomId: minorRoom._id, category: "OTHER", severity: "MINOR", description: "Assigned work" });
+    const assigned = await assignMaintenanceRequest({ actor: actor(manager, "MANAGER"), id: minor._id, assignedTo: assignedTechnician._id });
+    await expect(startMaintenanceRequest({ actor: workerActor(otherTechnician), id: assigned._id })).rejects.toMatchObject({ statusCode: 403 });
+
+    const testRoom = await room();
+    const critical = await createMaintenanceRequest({ actor: actor(manager, "MANAGER"), roomId: testRoom._id, category: "ELECTRICAL", severity: "CRITICAL" });
+    const assignedCritical = await assignMaintenanceRequest({ actor: actor(manager, "MANAGER"), id: critical._id, assignedTo: assignedTechnician._id });
+    await expect(startMaintenanceRequest({ actor: workerActor(assignedTechnician), id: assignedCritical._id })).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it("preserves manager cancellation for an unstarted request", async () => {
+    const managerRole = await role("MANAGER", ["maintenance:create", "maintenance:cancel"], true);
+    const manager = await user("cancel-manager", managerRole);
+    const testRoom = await room();
+    const created = await createMaintenanceRequest({ actor: actor(manager, "MANAGER"), roomId: testRoom._id, category: "HVAC", severity: "MINOR", description: "Cancel test" });
+    const cancelled = await cancelMaintenanceRequest({ actor: actor(manager, "MANAGER"), id: created._id });
+    expect(cancelled.status).toBe("CANCELLED");
+    expect((await Room.findById(testRoom._id)).maintenanceRequest).toBeNull();
   });
 
   it("supports an authenticated HTTP report and replays an idempotent duplicate", async () => {

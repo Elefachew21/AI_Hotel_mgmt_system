@@ -84,6 +84,7 @@ describe("GET /api/auth/me", () => {
           lastName: "User",
           email: fixture.user.email,
           phone: "+251911000000",
+          profileImage: null,
           status: "ACTIVE",
         },
         role: {

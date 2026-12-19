@@ -42,7 +42,7 @@ const cleanupObjects = async ({ provider, providerName, objects, asset }) => {
   if (failed.length) await cleanupRecord({ provider: providerName, asset, objects: failed, error: new Error("Provider cleanup failed") });
 };
 
-export const persistImageForOwner = async ({ buffer, mimeType, fileSize, createdBy, ownerType, ownerId, purpose, session = null }) => {
+export const persistImageForOwner = async ({ buffer, mimeType, fileSize, createdBy, ownerType, ownerId, purpose, session = null, replaceExisting = false }) => {
   if (!MEDIA_OWNER_TYPES.includes(ownerType) || !MEDIA_PURPOSES.includes(purpose)) throw serviceError("Media ownership values are invalid", 400);
   if (!mongoose.isValidObjectId(ownerId) || !mongoose.isValidObjectId(createdBy)) throw serviceError("Media owner or creator is invalid", 400);
   const { contentHash, extension } = validateImageBuffer({ buffer, mimeType, size: fileSize });
@@ -74,8 +74,14 @@ export const persistImageForOwner = async ({ buffer, mimeType, fileSize, created
       variantMetadata.push({ purpose: variant.purpose, storageKey: uploaded.storageKey || null, providerAssetId: uploaded.providerAssetId, providerResourceType: uploaded.providerResourceType || "image", mimeType: uploaded.mimeType || variant.mimeType, fileSize: uploaded.fileSize || variant.fileSize, width: uploaded.width || variant.width, height: uploaded.height || variant.height });
     }
     await MediaAsset.updateOne({ _id: asset._id }, { $set: { processingStatus: "STORED", variants: variantMetadata } }, dbOptions(session));
+    let previousAssetIds = [];
+    if (replaceExisting) {
+      const previousReferences = await querySession(MediaReference.find({ ownerType, ownerId, purpose }).select("_id mediaAsset"), session);
+      previousAssetIds = previousReferences.map((reference) => reference.mediaAsset).filter((previousId) => String(previousId) !== String(asset._id));
+      if (previousReferences.length) await MediaReference.deleteMany({ _id: { $in: previousReferences.map((reference) => reference._id) } }, dbOptions(session));
+    }
     await MediaReference.create([{ mediaAsset: asset._id, ownerType, ownerId, purpose }], dbOptions(session)).catch((error) => { if (error?.code !== 11000) throw error; });
-    return { asset: await querySession(MediaAsset.findById(asset._id), session), physicalCreated: createdObjects.length > 0, physicalObjects: createdObjects };
+    return { asset: await querySession(MediaAsset.findById(asset._id), session), previousAssetIds, physicalCreated: createdObjects.length > 0, physicalObjects: createdObjects };
   } catch (error) {
     await cleanupObjects({ provider, providerName, objects: createdObjects, asset: createdAsset ? asset?._id : null });
     if (createdAsset) await MediaAsset.deleteOne({ _id: asset?._id }, dbOptions(session)).catch(() => undefined);

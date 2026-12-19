@@ -45,7 +45,7 @@ const withPaymentStatus = async (reservations) => {
 };
 
 const error = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
-const projection = "reservationNumber customer room groupReservation billingMode checkInDate checkOutDate numberOfGuests pricePerNight totalAmount status holdExpiresAt specialRequests createdAt updatedAt checkedInAt checkedOutAt";
+const projection = "reservationNumber customer room groupReservation billingMode checkInDate checkOutDate numberOfGuests pricePerNight totalAmount baseAmount taxAmount serviceChargeAmount pricingTaxRate pricingServiceChargeRate pricingCurrency status holdExpiresAt specialRequests createdAt updatedAt checkedInAt checkedOutAt";
 const guestCustomerIds = async (email) => {
   const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
   if (!normalizedEmail) return [];

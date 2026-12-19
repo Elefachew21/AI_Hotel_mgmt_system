@@ -82,6 +82,17 @@ const verifyEmailSchema = Joi.object({
 const resendVerificationSchema = Joi.object({
   email: Joi.string().trim().lowercase().email().required(),
 }).unknown(false);
+const profileUpdateSchema = Joi.object({
+  firstName: Joi.string().trim().min(2).max(50),
+  lastName: Joi.string().trim().min(2).max(50),
+  phone: Joi.string().trim().min(7).max(20).allow(""),
+  removeProfileImage: Joi.boolean().truthy("true").falsy("false").default(false),
+}).min(1).unknown(false);
+const changePasswordSchema = Joi.object({
+  currentPassword: Joi.string().required(),
+  newPassword: Joi.string().min(8).max(128).pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/).required(),
+  confirmPassword: Joi.string().valid(Joi.ref("newPassword")).required().messages({ "any.only": "Passwords do not match" }),
+}).unknown(false);
 const updateStaffSchema = Joi.object({
   username: Joi.string().trim().min(2).max(50),
 
@@ -104,4 +115,6 @@ export {
   verifyEmailSchema,
   resendVerificationSchema,
   updateStaffSchema,
+  profileUpdateSchema,
+  changePasswordSchema,
 };

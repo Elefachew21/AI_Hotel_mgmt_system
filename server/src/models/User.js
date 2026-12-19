@@ -73,6 +73,11 @@ const userSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+
+    guestPreferences: {
+      language: { type: String, enum: ["en", "am"], default: "en" },
+      emailNotifications: { type: Boolean, default: true },
+    },
   },
   {
     timestamps: true,

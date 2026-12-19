@@ -464,7 +464,7 @@ export const startMaintenanceRequest = async ({ actor, id, requestId }) => {
       if (!request) throw error("Maintenance request not found", 404);
       if (!["REPORTED", "ASSIGNED"].includes(request.status))
         throw error("Request cannot be started in its current state", 409);
-      if (request.severity === "MAJOR" && request.requiresManagementReview)
+      if (request.requiresManagementReview)
         throw error(
           "Management review is required before starting this request",
           409,

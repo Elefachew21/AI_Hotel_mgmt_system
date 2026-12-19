@@ -10,6 +10,7 @@ const permissionCatalog = [
   ["inquiries:read", "View Guest Inquiries", "Guest Services"],
   ["inquiries:update", "Update Guest Inquiries", "Guest Services"],
   ["reviews:moderate", "Moderate Guest Reviews", "Guest Services"],
+  ["reports:sentiment:read", "View Sentiment Reports", "Reports"],
   ["reservations:create", "Create Reservation", "Reservations"],
   ["reservations:read", "View Reservation Updates", "Reservations"],
   ["reservations:update", "Update Reservation", "Reservations"],

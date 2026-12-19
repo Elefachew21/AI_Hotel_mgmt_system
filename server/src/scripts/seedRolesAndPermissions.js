@@ -22,6 +22,7 @@ const MANAGER_PERMISSIONS = [
   "maintenance:create", "maintenance:read", "maintenance:assign", "maintenance:start", "maintenance:complete", "maintenance:work", "maintenance:cancel", "maintenance:management-decision",
   "inventory:items:create", "inventory:items:read", "inventory:items:update", "inventory:receive", "inventory:issue", "inventory:adjust", "inventory:movements:read", "inventory:low-stock:read", "inventory:suppliers:create", "inventory:suppliers:read", "inventory:suppliers:update",
   "notifications:read", "notifications:mark-read",
+  "reports:sentiment:read",
   "settings:read", "settings:update",
   "audit:read",
 ];

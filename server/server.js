@@ -7,6 +7,7 @@ import { initializeSocket } from "./src/config/socket.js";
 import { expireDuePendingReservations } from "./src/services/reservation.service.js";
 import { processSmsOutbox } from "./src/services/sms.service.js";
 import { monitorKitchenCollections, monitorKitchenDelays } from "./src/services/kitchenMonitoring.service.js";
+import { isReviewSentimentWorkerEnabled, runReviewSentimentWorker } from "./src/services/reviewSentimentWorker.service.js";
 import logger from "./src/config/logger.js";
 
 const PORT = process.env.PORT || 3132;
@@ -15,16 +16,25 @@ let shuttingDown = false;
 
 const logFatal = (label, error) => logger.fatal({ error }, label);
 
+const terminateAfterFatal = () => {
+  if (!httpServer) {
+    process.exit(1);
+    return;
+  }
+  httpServer.close(() => process.exit(1));
+  setTimeout(() => process.exit(1), 1000).unref?.();
+};
+
 process.on("uncaughtException", (error) => {
   logFatal("Uncaught exception; terminating server", error);
   process.exitCode = 1;
-  httpServer?.close();
+  terminateAfterFatal();
 });
 
 process.on("unhandledRejection", (reason) => {
   logFatal("Unhandled promise rejection; terminating server", reason instanceof Error ? reason : new Error(String(reason)));
   process.exitCode = 1;
-  httpServer?.close();
+  terminateAfterFatal();
 });
 
 const startServer = async () => {
@@ -89,6 +99,19 @@ const startServer = async () => {
     logger.error({ err: error }, "Initial kitchen collection monitoring failed");
   });
 
+  let sentimentWorkerTimer = null;
+  if (isReviewSentimentWorkerEnabled()) {
+    sentimentWorkerTimer = setInterval(() => {
+      runReviewSentimentWorker().catch((error) => {
+        logger.error({ err: error }, "Review sentiment worker cycle failed");
+      });
+    }, Math.max(5000, Number(process.env.SENTIMENT_WORKER_INTERVAL_MS || 15000)));
+    sentimentWorkerTimer.unref?.();
+    runReviewSentimentWorker().catch((error) => {
+      logger.error({ err: error }, "Initial review sentiment worker cycle failed");
+    });
+  }
+
   httpServer.listen(PORT, () => {
     console.log(`Gethéva Hotel server running on port ${PORT}`);
   });
@@ -100,6 +123,7 @@ const startServer = async () => {
     clearInterval(expirationTimer);
     clearInterval(smsTimer);
     clearInterval(kitchenMonitoringTimer);
+    if (sentimentWorkerTimer) clearInterval(sentimentWorkerTimer);
     httpServer.close(() => process.exit(process.exitCode || 0));
   };
   process.once("SIGINT", () => shutdown("SIGINT"));

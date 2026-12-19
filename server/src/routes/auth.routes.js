@@ -11,6 +11,9 @@ import {
   resetPasswordController,
   refresh,
   me,
+  updateMe,
+  changePassword,
+  profileImage,
 } from "../controllers/auth.controller.js";
 
 import { authenticate } from "../middleware/authenticate.js";
@@ -23,7 +26,10 @@ import {
   resetPasswordSchema,
   verifyEmailSchema,
   resendVerificationSchema,
+  profileUpdateSchema,
+  changePasswordSchema,
 } from "../utils/validation/auth.validation.js";
+import { parseOptionalProfileImage } from "../middleware/profileUpload.js";
 
 import {
   loginLimiter,
@@ -75,5 +81,8 @@ router.post("/logout", logout);
 router.post("/logout-all", authenticate, logoutAll);
 
 router.get("/me", authenticate, me);
+router.patch("/me", authenticate, parseOptionalProfileImage, validate(profileUpdateSchema), updateMe);
+router.patch("/change-password", authenticate, validate(changePasswordSchema), changePassword);
+router.get("/me/profile-image/:assetId/:variant", authenticate, profileImage);
 
 export default router;
