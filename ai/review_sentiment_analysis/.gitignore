@@ -1,0 +1,9 @@
+.venv/
+artifacts/
+*.key
+*.aes
+*.pth
+*.pkl
+__pycache__/
+*.pyc
+
