@@ -1,0 +1,4 @@
+# Public pages remain crawlable. Operational pages use application-level
+# noindex metadata so crawlers can receive those directives when accessed.
+User-agent: *
+Allow: /

@@ -1,69 +1,74 @@
+import { lazy } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import ProtectedRoute from '../features/auth/ProtectedRoute';
-import LoginPage from '../features/auth/pages/LoginPage';
-import RegisterPage from '../features/auth/pages/RegisterPage';
-import VerifyEmailPage from '../features/auth/pages/VerifyEmailPage';
-import ForgotPasswordPage from '../features/auth/pages/ForgotPasswordPage';
-import ResetPasswordPage from '../features/auth/pages/ResetPasswordPage';
-import DashboardPage from '../features/dashboard/pages/DashboardPage';
-import UsersPage from '../features/rbac/pages/UsersPage';
-import RolesPage from '../features/rbac/pages/RolesPage';
-import DelegationPoliciesPage from '../features/rbac/pages/DelegationPoliciesPage';
-import StaffCreationPoliciesPage from '../features/rbac/pages/StaffCreationPoliciesPage';
 import PublicHomePage from '../features/public/pages/PublicHomePage';
-import PublicRoomsPage from '../features/public/pages/PublicRoomsPage';
-import PublicRestaurantPage from '../features/public/pages/PublicRestaurantPage';
-import PublicAboutPage from '../features/public/pages/PublicAboutPage';
-import PublicFoodPage from '../features/public/pages/PublicFoodPage';
-import PublicRestaurantOrderPage from '../features/public/pages/PublicRestaurantOrderPage';
-import PublicRestaurantReservationPage from '../features/public/pages/PublicRestaurantReservationPage';
-import PublicRestaurantCheckoutPage from '../features/public/pages/PublicRestaurantCheckoutPage';
-import PublicRestaurantOrderingPage from '../features/public/pages/PublicRestaurantOrderingPage';
-import RestaurantTablesPage from '../features/restaurant/pages/RestaurantTablesPage';
-import RestaurantReservationsPage from '../features/restaurant/pages/RestaurantReservationsPage';
-import RestaurantWaiterAssignmentsPage from '../features/restaurant/pages/RestaurantWaiterAssignmentsPage';
-import RecipeManagementPage from '../features/restaurant/pages/RecipeManagementPage';
-import PublicContentPage from '../features/public/pages/PublicContentPage';
-import PublicGalleryPage from '../features/public/pages/PublicGalleryPage';
-import PublicContactPage from '../features/public/pages/PublicContactPage';
-import PublicReviewsPage from '../features/public/pages/PublicReviewsPage';
-import PublicInquiryPage from '../features/public/pages/PublicInquiryPage';
 import StaffWorkspaceRoute from '../features/auth/StaffWorkspaceRoute';
 import StaffWorkspaceLayout from '../features/staff/layouts/StaffWorkspaceLayout';
-import GuestPortalLayout from '../features/guest/layouts/GuestPortalLayout';
-import GuestDashboardPage from '../features/guest/pages/GuestDashboardPage';
-import GuestProfilePage from '../features/guest/pages/GuestProfilePage';
-import GuestReservationsPage from '../features/guest/pages/GuestReservationsPage';
-import GuestBookingPage from '../features/guest/pages/GuestBookingPage';
-import GuestPreferencesPage from '../features/guest/pages/GuestPreferencesPage';
-import ChapaReturnPage from '../features/guest/pages/ChapaReturnPage';
-import GroupChapaReturnPage from '../features/finance/pages/GroupChapaReturnPage';
-import StaffChapaReturnPage from '../features/finance/pages/StaffChapaReturnPage';
-import RestaurantChapaReturnPage from '../features/guest/pages/RestaurantChapaReturnPage';
-import RoomsPage from '../features/rooms/pages/RoomsPage';
-import ReservationsPage from '../features/reservations/pages/ReservationsPage';
-import GroupReservationsPage from '../features/reservations/pages/GroupReservationsPage';
-import RoomTypesPage from '../features/rooms/pages/RoomTypesPage';
-import BedTypesPage from '../features/rooms/pages/BedTypesPage';
-import HousekeepingPage from '../features/housekeeping/pages/HousekeepingPage';
-import MaintenancePage from '../features/maintenance/pages/MaintenancePage';
-import FinancePage from '../features/finance/pages/FinancePage';
-import PaymentVerificationPage from '../features/finance/pages/PaymentVerificationPage';
-import RestaurantMenuPage from '../features/restaurant/pages/RestaurantMenuPage';
-import KitchenPage from '../features/restaurant/pages/KitchenPage';
-import WaiterPage from '../features/restaurant/pages/WaiterPage';
-import ContentManagementPage from '../features/content/pages/ContentManagementPage';
-import InventoryPage from '../features/inventory/pages/InventoryPage';
-import ReportsPage from '../features/reports/pages/ReportsDashboardPage';
-import CustomersPage from '../features/customers/pages/CustomersPage';
-import AuditHistoryPage from '../features/audit/pages/AuditHistoryPage';
-import InquiryManagementPage from '../features/staff/pages/InquiryManagementPage';
-import ReviewModerationPage from '../features/staff/pages/ReviewModerationPage';
-import GuestReviewsPage from '../features/guest/pages/GuestReviewsPage';
-import {
-  StaffPreferencesPage,
-  StaffSettingsPage,
-} from '../features/staff/pages/StaffAccountPage';
+import SeoRouteLayout from '../seo/SeoRouteLayout';
+
+const lazyPage = (loader) => lazy(loader)
+const lazyNamedPage = (loader, exportName) => lazy(() => loader().then((module) => ({ default: module[exportName] })))
+
+const LoginPage = lazyPage(() => import('../features/auth/pages/LoginPage'))
+const RegisterPage = lazyPage(() => import('../features/auth/pages/RegisterPage'))
+const VerifyEmailPage = lazyPage(() => import('../features/auth/pages/VerifyEmailPage'))
+const ForgotPasswordPage = lazyPage(() => import('../features/auth/pages/ForgotPasswordPage'))
+const ResetPasswordPage = lazyPage(() => import('../features/auth/pages/ResetPasswordPage'))
+const DashboardPage = lazyPage(() => import('../features/dashboard/pages/DashboardPage'))
+const UsersPage = lazyPage(() => import('../features/rbac/pages/UsersPage'))
+const RolesPage = lazyPage(() => import('../features/rbac/pages/RolesPage'))
+const DelegationPoliciesPage = lazyPage(() => import('../features/rbac/pages/DelegationPoliciesPage'))
+const StaffCreationPoliciesPage = lazyPage(() => import('../features/rbac/pages/StaffCreationPoliciesPage'))
+const PublicRoomsPage = lazyPage(() => import('../features/public/pages/PublicRoomsPage'))
+const PublicRestaurantPage = lazyPage(() => import('../features/public/pages/PublicRestaurantPage'))
+const PublicAboutPage = lazyPage(() => import('../features/public/pages/PublicAboutPage'))
+const PublicFoodPage = lazyPage(() => import('../features/public/pages/PublicFoodPage'))
+const PublicRestaurantOrderPage = lazyPage(() => import('../features/public/pages/PublicRestaurantOrderPage'))
+const PublicRestaurantReservationPage = lazyPage(() => import('../features/public/pages/PublicRestaurantReservationPage'))
+const PublicRestaurantCheckoutPage = lazyPage(() => import('../features/public/pages/PublicRestaurantCheckoutPage'))
+const PublicRestaurantOrderingPage = lazyPage(() => import('../features/public/pages/PublicRestaurantOrderingPage'))
+const RestaurantTablesPage = lazyPage(() => import('../features/restaurant/pages/RestaurantTablesPage'))
+const RestaurantReservationsPage = lazyPage(() => import('../features/restaurant/pages/RestaurantReservationsPage'))
+const RestaurantWaiterAssignmentsPage = lazyPage(() => import('../features/restaurant/pages/RestaurantWaiterAssignmentsPage'))
+const RecipeManagementPage = lazyPage(() => import('../features/restaurant/pages/RecipeManagementPage'))
+const PublicContentPage = lazyPage(() => import('../features/public/pages/PublicContentPage'))
+const PublicGalleryPage = lazyPage(() => import('../features/public/pages/PublicGalleryPage'))
+const PublicContactPage = lazyPage(() => import('../features/public/pages/PublicContactPage'))
+const PublicReviewsPage = lazyPage(() => import('../features/public/pages/PublicReviewsPage'))
+const PublicInquiryPage = lazyPage(() => import('../features/public/pages/PublicInquiryPage'))
+const PublicNotFoundPage = lazyPage(() => import('../features/public/pages/PublicNotFoundPage'))
+const GuestPortalLayout = lazyPage(() => import('../features/guest/layouts/GuestPortalLayout'))
+const GuestDashboardPage = lazyPage(() => import('../features/guest/pages/GuestDashboardPage'))
+const GuestProfilePage = lazyPage(() => import('../features/guest/pages/GuestProfilePage'))
+const GuestReservationsPage = lazyPage(() => import('../features/guest/pages/GuestReservationsPage'))
+const GuestBookingPage = lazyPage(() => import('../features/guest/pages/GuestBookingPage'))
+const GuestPreferencesPage = lazyPage(() => import('../features/guest/pages/GuestPreferencesPage'))
+const ChapaReturnPage = lazyPage(() => import('../features/guest/pages/ChapaReturnPage'))
+const GroupChapaReturnPage = lazyPage(() => import('../features/finance/pages/GroupChapaReturnPage'))
+const StaffChapaReturnPage = lazyPage(() => import('../features/finance/pages/StaffChapaReturnPage'))
+const RestaurantChapaReturnPage = lazyPage(() => import('../features/guest/pages/RestaurantChapaReturnPage'))
+const RoomsPage = lazyPage(() => import('../features/rooms/pages/RoomsPage'))
+const ReservationsPage = lazyPage(() => import('../features/reservations/pages/ReservationsPage'))
+const GroupReservationsPage = lazyPage(() => import('../features/reservations/pages/GroupReservationsPage'))
+const RoomTypesPage = lazyPage(() => import('../features/rooms/pages/RoomTypesPage'))
+const BedTypesPage = lazyPage(() => import('../features/rooms/pages/BedTypesPage'))
+const HousekeepingPage = lazyPage(() => import('../features/housekeeping/pages/HousekeepingPage'))
+const MaintenancePage = lazyPage(() => import('../features/maintenance/pages/MaintenancePage'))
+const FinancePage = lazyPage(() => import('../features/finance/pages/FinancePage'))
+const PaymentVerificationPage = lazyPage(() => import('../features/finance/pages/PaymentVerificationPage'))
+const RestaurantMenuPage = lazyPage(() => import('../features/restaurant/pages/RestaurantMenuPage'))
+const KitchenPage = lazyPage(() => import('../features/restaurant/pages/KitchenPage'))
+const WaiterPage = lazyPage(() => import('../features/restaurant/pages/WaiterPage'))
+const ContentManagementPage = lazyPage(() => import('../features/content/pages/ContentManagementPage'))
+const InventoryPage = lazyPage(() => import('../features/inventory/pages/InventoryPage'))
+const ReportsPage = lazyPage(() => import('../features/reports/pages/ReportsDashboardPage'))
+const CustomersPage = lazyPage(() => import('../features/customers/pages/CustomersPage'))
+const AuditHistoryPage = lazyPage(() => import('../features/audit/pages/AuditHistoryPage'))
+const InquiryManagementPage = lazyPage(() => import('../features/staff/pages/InquiryManagementPage'))
+const ReviewModerationPage = lazyPage(() => import('../features/staff/pages/ReviewModerationPage'))
+const GuestReviewsPage = lazyPage(() => import('../features/guest/pages/GuestReviewsPage'))
+const StaffPreferencesPage = lazyNamedPage(() => import('../features/staff/pages/StaffAccountPage'), 'StaffPreferencesPage')
+const StaffSettingsPage = lazyNamedPage(() => import('../features/staff/pages/StaffAccountPage'), 'StaffSettingsPage')
 
 const legacyStaffRedirects = [
   '/room-types',
@@ -84,7 +89,7 @@ const publicSections = [
   'reviews',
 ];
 
-export const router = createBrowserRouter([
+const routeDefinitions = [
   { path: '/', element: <PublicHomePage /> },
   { path: '/home', element: <Navigate to="/" replace /> },
   ...publicSections.map((section) => ({
@@ -420,5 +425,7 @@ export const router = createBrowserRouter([
     path,
     element: <Navigate to={`/staff${path}`} replace />,
   })),
-  { path: '*', element: <Navigate to="/" replace /> },
-]);
+  { path: '*', element: <PublicNotFoundPage /> },
+];
+
+export const router = createBrowserRouter([{ element: <SeoRouteLayout />, children: routeDefinitions }]);

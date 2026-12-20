@@ -8,6 +8,14 @@ import { useCreateContentMutation, useDeleteContentMutation, useListContentQuery
 const resources = ['facilities', 'services', 'restaurant', 'gallery']
 const initial = { name: '', shortDescription: '', description: '', category: '', cuisine: '', highlights: '', altText: '', openingHours: '', location: '', contact: '', isActive: true, isPublished: false, displayOrder: 0 }
 const titleKey = (resource) => resource === 'facilities' ? 'facilities' : resource === 'services' ? 'services' : resource === 'restaurant' ? 'restaurant' : 'gallery'
+const formValues = (item) => item ? {
+  ...initial,
+  ...item,
+  isActive: item.isActive ?? initial.isActive,
+  isPublished: item.isPublished ?? initial.isPublished,
+  displayOrder: item.displayOrder ?? initial.displayOrder,
+  highlights: Array.isArray(item.highlights) ? item.highlights.join('\n') : item.highlights || '',
+} : initial
 
 function ContentImage({ item, label }) {
   const [failed, setFailed] = useState(false)
@@ -24,7 +32,7 @@ function Form({ resource, item, onClose, onSave, saving }) {
   const { t } = useTranslation()
   const isRestaurant = resource === 'restaurant'
   const isGallery = resource === 'gallery'
-  const [values, setValues] = useState(item ? { ...initial, ...item, highlights: Array.isArray(item.highlights) ? item.highlights.join('\n') : item.highlights || '' } : initial)
+  const [values, setValues] = useState(() => formValues(item))
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(null)
   const [removeImage, setRemoveImage] = useState(false)

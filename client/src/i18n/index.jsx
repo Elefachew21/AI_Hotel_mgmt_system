@@ -48,10 +48,11 @@ import { guestPreferencesResources } from './guestPreferencesResources'
 import { guestPortalResources } from './guestPortalResources'
 import { guestProfileResources } from './guestProfileResources'
 import { publicRestaurantResources } from './publicRestaurantResources'
+import { seoResources } from './seoResources'
 
 const I18nContext = createContext(null)
 const getValue = (source, path) => path.split('.').reduce((value, key) => value?.[key], source)
-const resourceOrder = [publicRestaurantResources, guestPortalResources, reportsResources, reviewResources, restaurantReviewResources, contactResources, authRecoveryResources, waiterResources, delegationResources, staffSettingsResources, roleResources, kitchenResources, reservationWorkspaceResources, paymentReturnResources, customerActionResources, customerResources, inventoryResources, guestReservationResources, guestPreferencesResources, groupReservationResources, roomTypeMediaResources, restaurantMenuResources, contentResources, restaurantContentResources, galleryResources, filterResources, roomResources, roomAssignmentResources, roomWorkflowResources, roomTypeResources, bedTypeResources, reservationCrudResources, reservationResources, reservationLifecycleResources, dashboardResources, dashboardSummaryResources, publicContentResources, publicResources, housekeepingResources, maintenanceResources, financeResources, financeActionResources]
+const resourceOrder = [seoResources, publicRestaurantResources, guestPortalResources, reportsResources, reviewResources, restaurantReviewResources, contactResources, authRecoveryResources, waiterResources, delegationResources, staffSettingsResources, roleResources, kitchenResources, reservationWorkspaceResources, paymentReturnResources, customerActionResources, customerResources, inventoryResources, guestReservationResources, guestPreferencesResources, groupReservationResources, roomTypeMediaResources, restaurantMenuResources, contentResources, restaurantContentResources, galleryResources, filterResources, roomResources, roomAssignmentResources, roomWorkflowResources, roomTypeResources, bedTypeResources, reservationCrudResources, reservationResources, reservationLifecycleResources, dashboardResources, dashboardSummaryResources, publicContentResources, publicResources, housekeepingResources, maintenanceResources, financeResources, financeActionResources]
 resourceOrder.unshift(groupWorkspaceResources)
 resourceOrder.unshift(inquiryResources)
 resourceOrder.unshift(dashboardRoleResources)
