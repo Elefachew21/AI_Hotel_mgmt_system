@@ -18,4 +18,7 @@ const fields = {
 
 export const createContentSchema = Joi.object({ ...fields, name: fields.name.required() }).unknown(false);
 export const updateContentSchema = Joi.object({ ...fields, removeImage: Joi.boolean() }).min(1).unknown(false);
-export const contentParamsSchema = Joi.object({ id: Joi.string().hex().length(24).required() });
+export const contentParamsSchema = Joi.object({
+  resource: Joi.string().valid('facilities', 'services', 'restaurant', 'gallery').required(),
+  id: Joi.string().hex().length(24).required(),
+});
