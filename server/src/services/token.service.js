@@ -6,15 +6,17 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const privateKeyPath = path.resolve(
-    __dirname,
-    "../../keys/private.pem"
+const localPrivateKeyPath = path.resolve(__dirname, "../../keys/private.pem");
+const publicKeyPath = path.resolve(__dirname, "../../keys/public.pem");
+const productionPrivateKeyPath = "/etc/secrets/private.pem";
+
+export const resolvePrivateKeyPath = ({ nodeEnv = process.env.NODE_ENV, render = process.env.RENDER } = {}) => (
+    nodeEnv === "production" || String(render).toLowerCase() === "true"
+        ? productionPrivateKeyPath
+        : localPrivateKeyPath
 );
 
-const publicKeyPath = path.resolve(
-    __dirname,
-    "../../keys/public.pem"
-);
+const privateKeyPath = resolvePrivateKeyPath();
 
 const privateKey = fs.readFileSync(privateKeyPath, "utf8");
 const publicKey = fs.readFileSync(publicKeyPath, "utf8");
