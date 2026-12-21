@@ -1,38 +1,59 @@
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 
-let transporter;
+let resendClient;
+let configuredApiKey;
 
-const getEmailTransporter = () => {
-  if (transporter) {
-    return transporter;
+const getResendClient = () => {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY is not configured.");
   }
 
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
-
-  const port = Number(SMTP_PORT);
-
-  if (
-    !SMTP_HOST ||
-    !SMTP_USER ||
-    !SMTP_PASS ||
-    !Number.isInteger(port) ||
-    port < 1 ||
-    port > 65535
-  ) {
-    throw new Error("Email SMTP configuration is incomplete or invalid.");
+  if (!resendClient || configuredApiKey !== apiKey) {
+    resendClient = new Resend(apiKey);
+    configuredApiKey = apiKey;
   }
 
-  transporter = nodemailer.createTransport({
-    host: SMTP_HOST,
-    port,
-    secure: port === 465,
-    auth: {
-      user: SMTP_USER,
-      pass: SMTP_PASS,
-    },
-  });
-
-  return transporter;
+  return resendClient;
 };
 
-export { getEmailTransporter };
+const getResendFromEmail = () => {
+  const sender = process.env.RESEND_FROM_EMAIL?.trim();
+
+  if (!sender) {
+    throw new Error("RESEND_FROM_EMAIL is not configured.");
+  }
+
+  return sender;
+};
+
+const sendEmail = async ({ to, subject, text, html }) => {
+  const resend = getResendClient();
+  const sender = getResendFromEmail();
+  const { data, error } = await resend.emails.send({
+    from: sender,
+    to,
+    subject,
+    text,
+    html,
+  });
+
+  if (error) {
+    throw Object.assign(new Error(`Email delivery failed: ${error.message || "Resend API returned an error."}`), {
+      statusCode: 502,
+      code: "EMAIL_DELIVERY_FAILED",
+    });
+  }
+
+  if (!data?.id) {
+    throw Object.assign(new Error("Email delivery failed: Resend did not return a message ID."), {
+      statusCode: 502,
+      code: "EMAIL_DELIVERY_FAILED",
+    });
+  }
+
+  return data;
+};
+
+export { getResendClient, getResendFromEmail, sendEmail };

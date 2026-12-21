@@ -1,19 +1,6 @@
-import { getEmailTransporter } from "../config/email.js";
-
-const getSender = () => {
-  const sender = process.env.SMTP_FROM;
-
-  if (!sender) {
-    throw new Error("SMTP_FROM is not configured.");
-  }
-
-  return sender;
-};
+import { sendEmail } from "../config/email.js";
 
 const sendOtpEmail = async ({ email, code, purpose, expiresAt }) => {
-  const transporter = getEmailTransporter();
-  const sender = getSender();
-
   const purposeMessages = {
     GUEST_REGISTRATION: {
       subject: "Verify your GetEva Hotel email",
@@ -40,8 +27,7 @@ const sendOtpEmail = async ({ email, code, purpose, expiresAt }) => {
 
   const expiryText = new Date(expiresAt).toLocaleString();
 
-  await transporter.sendMail({
-    from: sender,
+  await sendEmail({
     to: email,
     subject: message.subject,
     text: `${message.description}\n\nYour verification code is: ${code}\n\nThis code expires at ${expiryText}.`,
@@ -67,10 +53,7 @@ const sendPasswordResetEmail = async ({ email, code, expiresAt }) => {
 };
 
 const sendInquiryReplyEmail = async ({ email, reference, subject, body, link }) => {
-  const transporter = getEmailTransporter();
-  const sender = getSender();
-  await transporter.sendMail({
-    from: sender,
+  await sendEmail({
     to: email,
     subject: subject || `Reply to your Gethéva Hotel inquiry ${reference}`,
     text: `${body}\n\nView and reply securely: ${link}`,
