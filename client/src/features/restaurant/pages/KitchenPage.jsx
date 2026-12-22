@@ -310,10 +310,22 @@ export default function KitchenPage() {
   const [reason, setReason] = useState('');
   const tickets = data?.data?.kots || [];
   const chefs = chefData?.data?.chefs || [];
+
   const query = search.trim().toLowerCase();
+
+  const activeTickets = useMemo(
+    () =>
+      tickets.filter((ticket) =>
+        ['PENDING', 'PREPARING', 'COOKING', 'READY'].includes(
+          String(ticket.status || '').toUpperCase(),
+        ),
+      ),
+    [tickets],
+  );
+
   const filtered = useMemo(
     () =>
-      tickets.filter(
+      activeTickets.filter(
         (ticket) =>
           !query ||
           [
@@ -326,8 +338,9 @@ export default function KitchenPage() {
               .includes(query),
           ),
       ),
-    [tickets, query],
+    [activeTickets, query],
   );
+
   const runAction = async (action, id, success) => {
     setBusyId(id);
     setMessage('');
@@ -443,7 +456,7 @@ export default function KitchenPage() {
         </label>
         <div className="inline-flex items-center gap-2 text-sm text-text-muted">
           <UtensilsCrossed size={16} className="text-brand" />
-          {tickets.length} {t('kitchen.activeTickets')}
+          {activeTickets.length} {t('kitchen.activeTickets')}
         </div>
       </div>
       {message && (

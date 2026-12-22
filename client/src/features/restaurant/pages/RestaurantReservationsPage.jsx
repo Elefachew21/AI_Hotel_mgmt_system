@@ -1,5 +1,22 @@
-import RestaurantTableReservationsPanel from '../components/RestaurantTableReservationsPanel'
+import RestaurantTableReservationsPanel from '../components/RestaurantTableReservationsPanel';
+import { useTranslation } from '../../../i18n';
 
 export default function RestaurantReservationsPage() {
-  return <div className="space-y-6"><header><p className="text-xs font-bold uppercase tracking-[0.18em] text-brand">Restaurant operations</p><h1 className="mt-2 font-heading text-3xl font-bold text-text">Table reservations</h1><p className="mt-1 text-text-muted">Review and manage independent restaurant table requests.</p></header><RestaurantTableReservationsPanel /></div>
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-6">
+      <header>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand">
+          {t('restaurantReservations.eyebrow')}
+        </p>
+        <h1 className="mt-2 font-heading text-3xl font-bold text-text">
+          {t('restaurantReservations.title')}
+        </h1>
+        <p className="mt-1 text-text-muted">
+          {t('restaurantReservations.description')}
+        </p>
+      </header>
+      <RestaurantTableReservationsPanel />
+    </div>
+  );
 }

@@ -235,14 +235,19 @@ const routeDefinitions = [
                 ],
               },
               {
-                element: (
-                  <ProtectedRoute requiredPermissions={['restaurant:manage']} />
-                ),
+                element: <ProtectedRoute requiredPermissions={['restaurant:manage']} />,
                 children: [
                   {
                     path: '/staff/restaurant/tables',
                     element: <RestaurantTablesPage />,
                   },
+                ],
+              },
+              {
+                element: (
+                  <ProtectedRoute requiredAnyPermissions={['restaurant:manage', 'restaurant:waiter:serve']} />
+                ),
+                children: [
                   {
                     path: '/staff/restaurant/reservations',
                     element: <RestaurantReservationsPage />,

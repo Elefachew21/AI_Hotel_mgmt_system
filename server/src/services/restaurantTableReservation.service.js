@@ -1,10 +1,18 @@
 import crypto from "crypto";
 import RestaurantTableReservation from "../models/RestaurantTableReservation.js";
 import RestaurantTable from "../models/RestaurantTable.js";
+import { createNotification } from "./notification.service.js";
+import { findActiveUsersWithPermission } from "./permission.service.js";
 
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const reservationNumber = () => `RTR-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 const activeStatuses = ["PENDING", "CONFIRMED"];
+const statusTransitions = {
+  PENDING: ["CONFIRMED", "REJECTED", "CANCELLED"],
+  CONFIRMED: ["CANCELLED"],
+  REJECTED: [],
+  CANCELLED: [],
+};
 
 const publicProjection = (reservation) => ({
   reservationNumber: reservation.reservationNumber,
@@ -15,8 +23,32 @@ const publicProjection = (reservation) => ({
   seatingPreference: reservation.seatingPreference,
   guestName: reservation.guestName,
   status: reservation.status,
+  rejectionReason: reservation.rejectionReason,
   table: reservation.status === "CONFIRMED" && reservation.table ? { ...reservation.table, publicToken: reservation.table.publicToken } : reservation.table,
 });
+
+const notifyRestaurantReservationStaff = async (reservation) => {
+  try {
+    const [managers, restaurantStaff] = await Promise.all([
+      findActiveUsersWithPermission("restaurant:manage"),
+      findActiveUsersWithPermission("restaurant:waiter:serve"),
+    ]);
+    const recipients = new Map([...managers, ...restaurantStaff].map((user) => [String(user._id), user]));
+    await Promise.all([...recipients.values()].map((recipient) => createNotification({
+      recipient: recipient._id,
+      type: "RESTAURANT_TABLE_RESERVATION_SUBMITTED",
+      title: "New restaurant table reservation",
+      message: `${reservation.guestName} requested table ${reservation.reservationNumber} for ${reservation.reservationDate} at ${reservation.reservationTime}.`,
+      resourceType: "RestaurantTableReservation",
+      resourceId: reservation._id,
+      eventId: `restaurant-table-reservation:${reservation._id}`,
+      deduplicationKey: `restaurant-table-reservation:${reservation._id}`,
+    })));
+  } catch (error) {
+    // Reservation persistence must not fail because a staff notification is unavailable.
+    console.error("Restaurant table reservation created, but staff notification failed.", error);
+  }
+};
 
 export const createRestaurantTableReservation = async (input) => {
   const date = String(input.reservationDate || "").trim();
@@ -43,6 +75,7 @@ export const createRestaurantTableReservation = async (input) => {
     table: table._id,
     status: "PENDING",
   });
+  await notifyRestaurantReservationStaff(reservation);
   return publicProjection({ ...reservation.toObject(), table: { _id: table._id, tableNumber: table.tableNumber, capacity: table.capacity } });
 };
 
@@ -53,21 +86,24 @@ export const getPublicRestaurantTableReservation = async (token) => {
 };
 
 export const listRestaurantTableReservations = async ({ status } = {}) => {
-  const filter = status && ["PENDING", "CONFIRMED", "REJECTED", "CANCELLED"].includes(status) ? { status } : {};
-  return RestaurantTableReservation.find(filter).populate("table", "tableNumber capacity").populate("managedBy", "firstName lastName email").sort({ reservationDate: 1, reservationTime: 1, createdAt: -1 }).lean();
+  const normalizedStatus = status ? String(status).trim().toUpperCase() : "PENDING";
+  if (!["PENDING", "CONFIRMED", "REJECTED", "CANCELLED"].includes(normalizedStatus)) throw fail("Invalid restaurant reservation status filter.");
+  return RestaurantTableReservation.find({ status: normalizedStatus }).populate("table", "tableNumber capacity").populate("managedBy", "firstName lastName email").sort({ reservationDate: 1, reservationTime: 1, createdAt: -1 }).lean();
 };
 
 export const updateRestaurantTableReservation = async ({ id, actor, status, rejectionReason }) => {
   if (!["CONFIRMED", "REJECTED", "CANCELLED"].includes(status)) throw fail("Invalid restaurant reservation status.");
+  const normalizedRejectionReason = String(rejectionReason || "").trim();
+  if (status === "REJECTED" && normalizedRejectionReason.length < 3) throw fail("A meaningful rejection reason is required.");
   const reservation = await RestaurantTableReservation.findById(id);
   if (!reservation) throw fail("Restaurant table reservation not found.", 404);
-  if (reservation.status === "CANCELLED" || reservation.status === "REJECTED") throw fail("This restaurant reservation is already closed.", 409);
+  if (!statusTransitions[reservation.status]?.includes(status)) throw fail("This restaurant reservation cannot transition to that status.", 409);
   if (status === "CONFIRMED") {
     const conflict = await RestaurantTableReservation.exists({ _id: { $ne: id }, table: reservation.table, reservationDate: reservation.reservationDate, reservationTime: reservation.reservationTime, status: { $in: activeStatuses } });
     if (conflict) throw fail("That table is no longer available for this reservation.", 409);
   }
   reservation.status = status;
-  reservation.rejectionReason = status === "REJECTED" ? String(rejectionReason || "").trim() || null : null;
+  reservation.rejectionReason = status === "REJECTED" ? normalizedRejectionReason : null;
   reservation.managedBy = actor.id;
   reservation.managedAt = new Date();
   await reservation.save();

@@ -17,8 +17,11 @@ import User from "../src/models/User.js";
 import Role from "../src/models/Role.js";
 import Permission from "../src/models/Permission.js";
 import RefreshToken from "../src/models/RefreshToken.js";
+import RestaurantBill from "../src/models/RestaurantBill.js";
+import Payment from "../src/models/Payment.js";
 import { generateAccessToken } from "../src/services/token.service.js";
 import { chargeRestaurantOrderToFolio } from "../src/services/restaurantBilling.service.js";
+import { submitAlternativePayment } from "../src/services/payment.service.js";
 import { createMasterFolio, updateReservationBillingMode } from "../src/services/groupReservation.service.js";
 import { chargeOrderToFolio } from "../src/controllers/restaurantManagement.controller.js";
 
@@ -72,7 +75,7 @@ beforeEach(async () => {
   await Promise.all([
     Customer.deleteMany({}), Room.deleteMany({}), RestaurantTable.deleteMany({}), OrderSession.deleteMany({}),
     FoodOrder.deleteMany({}), KitchenOrderTicket.deleteMany({}), Reservation.deleteMany({}), Folio.deleteMany({}),
-    FolioItem.deleteMany({}), AuditLog.deleteMany({}),
+    FolioItem.deleteMany({}), AuditLog.deleteMany({}), RestaurantBill.deleteMany({}), Payment.deleteMany({}),
   ]);
 });
 
@@ -163,6 +166,21 @@ describe("restaurant order to folio charging", () => {
       .post(`/api/restaurant/orders/${new mongoose.Types.ObjectId()}/charge-to-folio`)
       .send({ reservationId: new mongoose.Types.ObjectId() });
     expect(response.status).toBe(401);
+  });
+
+  it("accepts a new restaurant cash claim after an earlier cash claim was rejected", async () => {
+    const table = await RestaurantTable.create({ tableNumber: `CASH-${new mongoose.Types.ObjectId()}`, publicToken: `cash-token-${new mongoose.Types.ObjectId()}-long`, capacity: 4 });
+    const orderSession = await OrderSession.create({ sessionToken: `cash-session-${new mongoose.Types.ObjectId()}-long`, table: table._id, status: "ACTIVE", expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
+    const bill = await RestaurantBill.create({ table: table._id, session: orderSession._id, status: "BILL_REQUESTED", billToken: `cash-bill-${new mongoose.Types.ObjectId()}` });
+    await FoodOrder.create({ orderNumber: `CASH-${new mongoose.Types.ObjectId()}`, table: table._id, session: orderSession._id, bill: bill._id, status: "PENDING", totalAmount: 42.5 });
+    await Payment.create({ restaurantBill: bill._id, amount: 42.5, method: "CASH", status: "REJECTED" });
+
+    const payment = await submitAlternativePayment({ restaurantBillToken: bill.billToken, method: "CASH", amount: 42.5, idempotency: { scope: "cash-test", keyHash: "cash-test-key", requestHash: "cash-test-payload" } });
+
+    expect(payment.method).toBe("CASH");
+    expect(payment.status).toBe("PENDING");
+    expect(payment.transactionReference).toMatch(/^CASH-/);
+    expect(await Payment.countDocuments({ restaurantBill: bill._id })).toBe(2);
   });
 
   it("rejects authenticated staff without the billing permission", async () => {

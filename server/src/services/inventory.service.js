@@ -13,7 +13,7 @@ const error = (message, statusCode = 400) => Object.assign(new Error(message), {
 const id = (value, label) => { if (!mongoose.isValidObjectId(value)) throw error(`${label} is invalid`, 400); return value; };
 const decimal = (value) => mongoose.Types.Decimal128.fromString(String(value));
 const number = (value) => Number(value?.toString?.() ?? value);
-const fixed = (value) => Number(number(value).toFixed(3));
+export const fixed = (value) => Number(number(value).toFixed(3));
 const actorRole = (actor) => actor?.roleRef?.name || actor?.role;
 const sessionOptions = (session) => ({ session });
 const pagination = (query) => { const page = Math.max(Number.parseInt(query.page, 10) || 1, 1); const limit = Math.min(Math.max(Number.parseInt(query.limit, 10) || 20, 1), 100); return { page, limit, skip: (page - 1) * limit }; };

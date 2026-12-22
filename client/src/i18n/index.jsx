@@ -35,6 +35,7 @@ import { paymentReturnResources } from './paymentReturnResources'
 import { reservationWorkspaceResources } from './reservationWorkspaceResources'
 import { kitchenResources } from './kitchenResources'
 import { roleResources } from './roleResources'
+import { staffProfileResources } from './staffProfileResources'
 import { staffSettingsResources } from './staffSettingsResources'
 import { delegationResources } from './delegationResources'
 import { waiterResources } from './waiterResources'
@@ -49,10 +50,11 @@ import { guestPortalResources } from './guestPortalResources'
 import { guestProfileResources } from './guestProfileResources'
 import { publicRestaurantResources } from './publicRestaurantResources'
 import { seoResources } from './seoResources'
+import { restaurantReservationResources } from './restaurantReservationResources'
 
 const I18nContext = createContext(null)
 const getValue = (source, path) => path.split('.').reduce((value, key) => value?.[key], source)
-const resourceOrder = [seoResources, publicRestaurantResources, guestPortalResources, reportsResources, reviewResources, restaurantReviewResources, contactResources, authRecoveryResources, waiterResources, delegationResources, staffSettingsResources, roleResources, kitchenResources, reservationWorkspaceResources, paymentReturnResources, customerActionResources, customerResources, inventoryResources, guestReservationResources, guestPreferencesResources, groupReservationResources, roomTypeMediaResources, restaurantMenuResources, contentResources, restaurantContentResources, galleryResources, filterResources, roomResources, roomAssignmentResources, roomWorkflowResources, roomTypeResources, bedTypeResources, reservationCrudResources, reservationResources, reservationLifecycleResources, dashboardResources, dashboardSummaryResources, publicContentResources, publicResources, housekeepingResources, maintenanceResources, financeResources, financeActionResources]
+const resourceOrder = [restaurantReservationResources, seoResources, publicRestaurantResources, guestPortalResources, reportsResources, reviewResources, restaurantReviewResources, contactResources, authRecoveryResources, waiterResources, delegationResources, staffSettingsResources, roleResources, staffProfileResources, kitchenResources, reservationWorkspaceResources, paymentReturnResources, customerActionResources, customerResources, inventoryResources, guestReservationResources, guestPreferencesResources, groupReservationResources, roomTypeMediaResources, restaurantMenuResources, contentResources, restaurantContentResources, galleryResources, filterResources, roomResources, roomAssignmentResources, roomWorkflowResources, roomTypeResources, bedTypeResources, reservationCrudResources, reservationResources, reservationLifecycleResources, dashboardResources, dashboardSummaryResources, publicContentResources, publicResources, housekeepingResources, maintenanceResources, financeResources, financeActionResources]
 resourceOrder.unshift(groupWorkspaceResources)
 resourceOrder.unshift(inquiryResources)
 resourceOrder.unshift(dashboardRoleResources)

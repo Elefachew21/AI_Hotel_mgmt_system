@@ -103,6 +103,12 @@ export default function StaffWorkspaceLayout() {
           permissions: ['restaurant:manage'],
         },
         {
+          label: t('restaurantReservations.title'),
+          to: '/staff/restaurant/reservations',
+          icon: ClipboardList,
+          permissions: ['restaurant:manage', 'restaurant:waiter:serve'],
+        },
+        {
           label: 'Waiter Assignments',
           to: '/staff/restaurant/waiters',
           icon: Utensils,

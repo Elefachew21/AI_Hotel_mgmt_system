@@ -332,6 +332,40 @@ describe("group reservation foundation", () => {
     expect(masterSummary.masterFolio.totals.totalCharges).toBe(0);
   });
 
+  it("uses the Master Folio as the authoritative group dashboard total", async () => {
+    const organizer = await customer("MasterDashboardOrganizer");
+    const firstRoom = await room("master-dashboard-one");
+    const group = await createGroupReservation({ actor: actor(), ...groupInput(organizer, firstRoom._id) });
+    const master = await createMasterFolio({ actor: actor(["group-reservations:update"]), groupId: group._id });
+
+    await FolioItem.create({
+      folio: master._id,
+      type: "SERVICE",
+      description: "Transferred master charge",
+      quantity: 1,
+      unitPrice: 7500,
+      total: 7500,
+      sourceType: "MANUAL",
+      originReservation: group.reservations[0]._id,
+    });
+    await Payment.create({
+      folio: master._id,
+      amount: 7500,
+      method: "CHAPA",
+      status: "COMPLETED",
+      transactionReference: `GROUP-MASTER-${new mongoose.Types.ObjectId()}`,
+    });
+
+    const summary = await getGroupBillingSummary({ actor: actor(["folios:read"]), id: group._id });
+
+    expect(summary.totals).toMatchObject({
+      totalCharges: 7500,
+      totalPaid: 7500,
+      balanceDue: 0,
+    });
+    expect(summary.masterFolio.totals).toMatchObject(summary.totals);
+  });
+
   it("enforces exactly one Folio owner and creates one concurrent Master Folio", async () => {
     const organizer = await customer("MasterOwner");
     const firstRoom = await room("master-owner-one");

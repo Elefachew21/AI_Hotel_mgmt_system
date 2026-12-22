@@ -17,7 +17,7 @@ import { assignRestaurantWaiter, listRestaurantAssignments, listRestaurantWaiter
 import { list as listTableReservations, update as updateTableReservation } from "../controllers/restaurantTableReservation.controller.js";
 import { validateParams } from "../middleware/validateParams.js";
 import {authenticate} from "../middleware/authenticate.js";
-import {authorizePermission} from "../middleware/authorize.js";
+import { authorizeAnyPermission, authorizePermission } from "../middleware/authorize.js";
 import { validate } from "../middleware/validate.js";
 import { parseMenuImage } from "../middleware/menuUpload.js";
 
@@ -52,6 +52,9 @@ router.get("/waiter-assignments", authorizePermission("restaurant:waiters:assign
 router.get("/waiters", authorizePermission("restaurant:waiters:assign"), listRestaurantWaiters);
 router.post("/tables/:tableId/waiter", authorizePermission("restaurant:waiters:assign"), assignRestaurantWaiter);
 
+router.get("/table-reservations", authorizeAnyPermission("restaurant:manage", "restaurant:waiter:serve"), listTableReservations);
+router.patch("/table-reservations/:id", authorizeAnyPermission("restaurant:manage", "restaurant:waiter:serve"), validateParams(restaurantReservationIdParamsSchema), validate(restaurantTableReservationUpdateSchema), updateTableReservation);
+
 router.use(authorizePermission("restaurant:manage"));
 
 router.post(
@@ -73,9 +76,6 @@ router.patch(
 );
 
 router.post("/tables/:id/regenerate-token", validateParams(tableParamsSchema), regenerateTableToken);
-
-router.get("/table-reservations", listTableReservations);
-router.patch("/table-reservations/:id", validateParams(restaurantReservationIdParamsSchema), validate(restaurantTableReservationUpdateSchema), updateTableReservation);
 
 router.post(
   "/menu-items",

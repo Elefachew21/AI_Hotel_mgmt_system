@@ -233,17 +233,22 @@ export const getGroupBillingSummary = async ({ actor, id }) => {
       individualCharges,
     };
   }));
-  const totals = entries.reduce((sum, entry) => {
-    if (!entry.totals) return sum;
-    sum.totalCharges += entry.totals.totalCharges;
-    sum.totalPaid += entry.totals.totalPaid;
-    sum.balanceDue += entry.totals.balanceDue;
-    sum.overpaidAmount += entry.totals.overpaidAmount;
-    return sum;
-  }, { totalCharges: 0, totalPaid: 0, balanceDue: 0, overpaidAmount: 0 });
+  const masterTotals = masterFolio
+    ? await getFolioTotals(masterFolio._id)
+    : null;
+  const totals = masterTotals
+    ? masterTotals
+    : entries.reduce((sum, entry) => {
+      if (!entry.totals) return sum;
+      sum.totalCharges += entry.totals.totalCharges;
+      sum.totalPaid += entry.totals.totalPaid;
+      sum.balanceDue += entry.totals.balanceDue;
+      sum.overpaidAmount += entry.totals.overpaidAmount;
+      return sum;
+    }, { totalCharges: 0, totalPaid: 0, balanceDue: 0, overpaidAmount: 0 });
   return {
     group: { _id: group._id, groupNumber: group.groupNumber, name: group.name, status: group.status, billingMode: group.billingMode },
-    masterFolio: masterFolio ? { _id: masterFolio._id, status: masterFolio.status, totals: await getFolioTotals(masterFolio._id) } : null,
+    masterFolio: masterFolio ? { _id: masterFolio._id, status: masterFolio.status, totals: masterTotals } : null,
     reservations: entries,
     totals,
     missingFolios: entries.filter((entry) => entry.folioStatus === "MISSING").map((entry) => entry.reservationId),

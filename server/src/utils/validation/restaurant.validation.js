@@ -75,7 +75,7 @@ export const restaurantTableReservationSchema = Joi.object({
 
 export const restaurantTableReservationParamsSchema = Joi.object({ token: Joi.string().trim().min(20).max(200).required() });
 export const restaurantReservationIdParamsSchema = Joi.object({ id: Joi.string().hex().length(24).required() });
-export const restaurantTableReservationUpdateSchema = Joi.object({ status: Joi.string().valid("CONFIRMED", "REJECTED", "CANCELLED").required(), rejectionReason: Joi.string().trim().max(500).allow("") });
+export const restaurantTableReservationUpdateSchema = Joi.object({ status: Joi.string().valid("CONFIRMED", "REJECTED", "CANCELLED").required(), rejectionReason: Joi.when("status", { is: "REJECTED", then: Joi.string().trim().min(3).max(500).required(), otherwise: Joi.string().trim().max(500).allow("") }) });
 
 export const createMenuItemSchema = Joi.object({
   name: Joi.string()

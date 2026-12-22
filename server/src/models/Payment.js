@@ -48,7 +48,9 @@ const paymentSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: 200,
-      default: null
+      // Optional cash payments must remain absent from the unique reference
+      // indexes. Explicit null values are still indexed by MongoDB.
+      default: undefined
     },
 
     paidAt: {

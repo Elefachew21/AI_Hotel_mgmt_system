@@ -321,6 +321,37 @@ describe("Chapa provider security", () => {
     vi.unstubAllGlobals();
   });
 
+  it("allows verification after repeated pending checks without creating a duplicate payment", async () => {
+    const attempt = await createVerificationAttempt({ suffix: "RETRY12", withCharge: true });
+    const responses = Array.from({ length: 12 }, () => verificationResponse(attempt, "pending"));
+    responses.push(verificationResponse(attempt, "success", "CHAPA-RETRY12"));
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(responses[0])
+      .mockResolvedValueOnce(responses[1])
+      .mockResolvedValueOnce(responses[2])
+      .mockResolvedValueOnce(responses[3])
+      .mockResolvedValueOnce(responses[4])
+      .mockResolvedValueOnce(responses[5])
+      .mockResolvedValueOnce(responses[6])
+      .mockResolvedValueOnce(responses[7])
+      .mockResolvedValueOnce(responses[8])
+      .mockResolvedValueOnce(responses[9])
+      .mockResolvedValueOnce(responses[10])
+      .mockResolvedValueOnce(responses[11])
+      .mockResolvedValue(responses[12]));
+
+    for (let check = 0; check < 12; check += 1) {
+      const pending = await verifyChapaAttempt(attempt.merchantReference);
+      expect(pending.attempt.status).toBe("PENDING");
+    }
+    const success = await verifyChapaAttempt(attempt.merchantReference);
+    expect(success.attempt.status).toBe("SUCCESS");
+    expect(await mongoose.model("Payment").countDocuments({ transactionReference: attempt.merchantReference })).toBe(1);
+    expect((await verifyChapaAttempt(attempt.merchantReference)).replay).toBe(true);
+    expect(await mongoose.model("Payment").countDocuments({ transactionReference: attempt.merchantReference })).toBe(1);
+    vi.unstubAllGlobals();
+  });
+
   it("treats webhook status as untrusted and safely replays verified results", async () => {
     const attempt = await createVerificationAttempt({ suffix: "HOOK", withCharge: true });
     const payload = JSON.stringify({ event: "charge.failed", status: "failed", tx_ref: attempt.merchantReference, mode: "test" });

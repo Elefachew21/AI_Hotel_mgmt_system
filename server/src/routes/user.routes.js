@@ -8,7 +8,7 @@ import {
 } from "../controllers/user.controller.js";
 
 import { authenticate } from "../middleware/authenticate.js";
-import { authorizePermission } from "../middleware/authorize.js";
+import { authorizeAnyPermission, authorizePermission } from "../middleware/authorize.js";
 import { validate } from "../middleware/validate.js";
 import {
   createStaffSchema,
@@ -22,7 +22,7 @@ router.post(
   validate(createStaffSchema),
   createStaffUser,
 );
-router.get("/assignable-roles", authenticate, authorizePermission("users:create-staff"), listAssignableStaffRoles);
+router.get("/assignable-roles", authenticate, authorizeAnyPermission("users:create-staff", "users:change-role"), listAssignableStaffRoles);
 router.get("/", authenticate, authorizePermission("users:read"), listUsers);
 router.get("/:id", authenticate, authorizePermission("users:read"), getUser);
 router.patch(

@@ -56,6 +56,8 @@ const recordPaymentCore = async ({
     error.statusCode = 400;
     throw error;
   }
+  const effectiveTransactionReference = transactionReference ||
+    (method === "CASH" ? `CASH-${new mongoose.Types.ObjectId()}` : transactionReference);
 
   const session = await mongoose.startSession();
   let paymentId;
@@ -83,8 +85,8 @@ const recordPaymentCore = async ({
 
       if (folio) await assertPaymentFolioOwnership(folio, session);
 
-      if (transactionReference) {
-        const existingReference = await Payment.findOne({ transactionReference }).session(session);
+      if (effectiveTransactionReference) {
+        const existingReference = await Payment.findOne({ transactionReference: effectiveTransactionReference }).session(session);
         if (existingReference) {
           const sameOwner = folio
             ? String(existingReference.folio) === String(folio._id)
@@ -149,7 +151,7 @@ const recordPaymentCore = async ({
             restaurantBill: restaurantBillId || null,
             amount,
             method,
-            transactionReference,
+            transactionReference: effectiveTransactionReference,
             notes,
             receivedBy: actor?.id || null,
             status: "COMPLETED",
@@ -210,7 +212,123 @@ export const submitAlternativePayment = async ({ actor, reservationId = null, re
     if (reservationPricing) numericAmount = Number(reservationPricing.totalAmount);
   }
   const session = await mongoose.startSession(); let paymentId;
-  try { await session.withTransaction(async () => { let folioId = null; let restaurantBillId = null; let balanceDue; if (reservationId) { const reservation = await Reservation.findById(reservationId).populate("customer", "email").session(session); if (!reservation || actor?.role !== "GUEST" || String(reservation.customer?.email || "").toLowerCase() !== String(actor.email || "").toLowerCase()) throw alternativeError("Reservation payment is not available for this account", 403); if (reservation.status !== "PENDING") throw alternativeError("This reservation is no longer awaiting payment", 409); if (!reservation.holdExpiresAt || new Date(reservation.holdExpiresAt) <= new Date()) throw alternativeError("The reservation payment window has expired", 409); const folio = await (await import("./folio.service.js")).createFolioForReservation(reservation._id, actor.id, session); await (await import("./folio.service.js")).addRoomCharge(reservation._id, actor.id, session); folioId = folio._id; balanceDue = (await getFolioTotals(folioId, session)).balanceDue; } else { const result = await RestaurantBill.findOne({ billToken: restaurantBillToken, status: { $in: ["OPEN", "BILL_REQUESTED"] } }).session(session); if (!result) throw alternativeError("Restaurant bill not found", 404); restaurantBillId = result._id; balanceDue = (await restaurantBalance(result._id, session)).balanceDue; } if (numericAmount > balanceDue) throw alternativeError(`Payment exceeds the outstanding balance of ${balanceDue}`); const ownerFilter = folioId ? { folio: folioId } : { restaurantBill: restaurantBillId }; const existingPending = await Payment.findOne({ ...ownerFilter, status: "PENDING" }).session(session); if (existingPending) { paymentId = existingPending._id; return; } if (idempotency?.keyHash) { const existing = await Payment.findOne({ idempotencyScope: idempotency.scope, idempotencyKeyHash: idempotency.keyHash }).session(session); if (existing) { paymentId = existing._id; return; } } const [payment] = await Payment.create([{ folio: folioId, restaurantBill: restaurantBillId, amount: numericAmount, method, transactionReference: String(transactionReference || "").trim() || null, proofReference: String(proofReference || "").trim() || null, notes: String(notes || "").trim() || null, status: "PENDING", idempotencyScope: idempotency?.scope ?? null, idempotencyKeyHash: idempotency?.keyHash ?? null, idempotencyRequestHash: idempotency?.requestHash ?? null }], { session }); paymentId = payment._id; await recordAuditEvent({ actor: actor?.id || null, actorRole: actor?.role || "GUEST", action: "ALTERNATIVE_PAYMENT_SUBMITTED", resourceType: "Payment", resourceId: payment._id, details: { method, amount: numericAmount, folioId, restaurantBillId }, session }); }); return Payment.findById(paymentId); } finally { await session.endSession(); }
+  try {
+    await session.withTransaction(async () => {
+      let folioId = null;
+      let restaurantBillId = null;
+      let balanceDue;
+
+      if (reservationId) {
+        const reservation = await Reservation.findById(reservationId)
+          .populate("customer", "email")
+          .session(session);
+        if (
+          !reservation ||
+          actor?.role !== "GUEST" ||
+          String(reservation.customer?.email || "").toLowerCase() !==
+            String(actor.email || "").toLowerCase()
+        )
+          throw alternativeError(
+            "Reservation payment is not available for this account",
+            403,
+          );
+        if (reservation.status !== "PENDING")
+          throw alternativeError(
+            "This reservation is no longer awaiting payment",
+            409,
+          );
+        if (!reservation.holdExpiresAt || new Date(reservation.holdExpiresAt) <= new Date())
+          throw alternativeError("The reservation payment window has expired", 409);
+        const folio = await (await import("./folio.service.js")).createFolioForReservation(
+          reservation._id,
+          actor.id,
+          session,
+        );
+        await (await import("./folio.service.js")).addRoomCharge(
+          reservation._id,
+          actor.id,
+          session,
+        );
+        folioId = folio._id;
+        balanceDue = (await getFolioTotals(folioId, session)).balanceDue;
+      } else {
+        const result = await RestaurantBill.findOne({
+          billToken: restaurantBillToken,
+          status: { $in: ["OPEN", "BILL_REQUESTED"] },
+        }).session(session);
+        if (!result) throw alternativeError("Restaurant bill not found", 404);
+        restaurantBillId = result._id;
+        balanceDue = (await restaurantBalance(result._id, session)).balanceDue;
+      }
+
+      if (!Number.isFinite(numericAmount) || numericAmount <= 0)
+        throw alternativeError("Payment amount must be greater than zero");
+      if (numericAmount > balanceDue)
+        throw alternativeError(`Payment exceeds the outstanding balance of ${balanceDue}`);
+
+      const ownerFilter = folioId
+        ? { folio: folioId }
+        : { restaurantBill: restaurantBillId };
+      const existingPending = await Payment.findOne({
+        ...ownerFilter,
+        status: "PENDING",
+      }).session(session);
+      if (existingPending) {
+        paymentId = existingPending._id;
+        return;
+      }
+      if (idempotency?.keyHash) {
+        const existing = await Payment.findOne({
+          idempotencyScope: idempotency.scope,
+          idempotencyKeyHash: idempotency.keyHash,
+        }).session(session);
+        if (existing) {
+          paymentId = existing._id;
+          return;
+        }
+      }
+
+      const normalizedReference = String(transactionReference || "").trim();
+      const paymentReference =
+        normalizedReference ||
+        (method === "CASH" ? `CASH-${new mongoose.Types.ObjectId()}` : undefined);
+      const [payment] = await Payment.create(
+        [
+          {
+            folio: folioId,
+            restaurantBill: restaurantBillId,
+            amount: numericAmount,
+            method,
+            ...(paymentReference
+              ? { transactionReference: paymentReference }
+              : {}),
+            ...(String(proofReference || "").trim()
+              ? { proofReference: String(proofReference).trim() }
+              : {}),
+            ...(String(notes || "").trim() ? { notes: String(notes).trim() } : {}),
+            status: "PENDING",
+            idempotencyScope: idempotency?.scope ?? null,
+            idempotencyKeyHash: idempotency?.keyHash ?? null,
+            idempotencyRequestHash: idempotency?.requestHash ?? null,
+          },
+        ],
+        { session },
+      );
+      paymentId = payment._id;
+      await recordAuditEvent({
+        actor: actor?.id || null,
+        actorRole: actor?.role || "GUEST",
+        action: "ALTERNATIVE_PAYMENT_SUBMITTED",
+        resourceType: "Payment",
+        resourceId: payment._id,
+        details: { method, amount: numericAmount, folioId, restaurantBillId },
+        session,
+      });
+    });
+    return Payment.findById(paymentId);
+  } finally {
+    await session.endSession();
+  }
 };
 
 export const listPendingAlternativePayments = async ({ actor }) => { assertActivePermission(actor, "payments:create"); return Payment.find({ method: { $in: ["CASH", "CBE_TRANSFER"] }, status: "PENDING" }).populate("folio", "reservation groupReservation").populate("restaurantBill", "billToken table").populate("verifiedBy", "firstName lastName email").sort({ createdAt: 1 }).lean(); };

@@ -37,4 +37,45 @@ describe("restaurant recipe inventory lifecycle", () => {
     await expect(markKotReady(kot._id, actor)).rejects.toMatchObject({ statusCode: 409 });
     expect(await StockMovement.countDocuments({ reference: String(order._id), movementType: "ISSUE" })).toBe(1);
   });
+
+  it("rounds KOT READY stock movement quantities to the inventory precision", async () => {
+    const inventory = await InventoryItem.create({ name: "Decimal ingredient", sku: `DECIMAL-${Date.now()}`, category: "Food", unit: "KG", quantityOnHand: "99.99", reservedQuantity: 0, reorderLevel: 1, createdBy: actor.id, updatedBy: actor.id });
+    const menu = await MenuItem.create({ name: "Decimal dish", category: "Food", price: 100, recipe: [{ inventoryItem: inventory._id, quantity: 0.01, unit: "KG" }] });
+    const table = await RestaurantTable.create({ tableNumber: `T-${Date.now()}`, publicToken: `decimal-token-${Date.now()}-long`, capacity: 2 });
+    const order = await FoodOrder.create({ orderNumber: `ORD-${Date.now()}`, table: table._id, session: new mongoose.Types.ObjectId(), totalAmount: 100 });
+    const [orderItem] = await FoodOrderItem.create([{ order: order._id, menuItem: menu._id, name: "Decimal dish", quantity: 1, unitPrice: 100, total: 100 }]);
+    const session = await mongoose.startSession();
+    try { await session.withTransaction(async () => reserveRecipeIngredients({ menuItems: [menu], order, orderItems: [orderItem], session })); } finally { await session.endSession(); }
+
+    const kot = await KitchenOrderTicket.create({ kotNumber: `KOT-${Date.now()}`, foodOrder: order._id, table: table._id, status: "PREPARING" });
+    const ready = await markKotReady(kot._id, actor);
+    const after = await InventoryItem.findById(inventory._id);
+    const movement = await StockMovement.findOne({ reference: String(order._id), movementType: "ISSUE" });
+
+    expect(ready.status).toBe("READY");
+    expect(after.quantityOnHand.toString()).toBe("99.980");
+    expect(movement.quantity.toString()).toBe("0.010");
+    expect(movement.quantityBefore.toString()).toBe("99.990");
+    expect(movement.quantityAfter.toString()).toBe("99.980");
+    expect(await StockMovement.countDocuments({ reference: String(order._id), movementType: "ISSUE" })).toBe(1);
+  });
+
+  it("rolls back the KOT transition when reserved stock cannot be consumed", async () => {
+    const inventory = await InventoryItem.create({ name: "Unavailable ingredient", sku: `ROLLBACK-${Date.now()}`, category: "Food", unit: "KG", quantityOnHand: "10.00", reservedQuantity: 0, reorderLevel: 1, createdBy: actor.id, updatedBy: actor.id });
+    const menu = await MenuItem.create({ name: "Unavailable dish", category: "Food", price: 100, recipe: [{ inventoryItem: inventory._id, quantity: 0.01, unit: "KG" }] });
+    const table = await RestaurantTable.create({ tableNumber: `T-${Date.now()}`, publicToken: `rollback-token-${Date.now()}-long`, capacity: 2 });
+    const order = await FoodOrder.create({ orderNumber: `ORD-${Date.now()}`, table: table._id, session: new mongoose.Types.ObjectId(), totalAmount: 100 });
+    const [orderItem] = await FoodOrderItem.create([{ order: order._id, menuItem: menu._id, name: "Unavailable dish", quantity: 1, unitPrice: 100, total: 100 }]);
+    const session = await mongoose.startSession();
+    try { await session.withTransaction(async () => reserveRecipeIngredients({ menuItems: [menu], order, orderItems: [orderItem], session })); } finally { await session.endSession(); }
+    await InventoryItem.updateOne({ _id: inventory._id }, { $set: { reservedQuantity: 0 } });
+
+    const kot = await KitchenOrderTicket.create({ kotNumber: `KOT-${Date.now()}`, foodOrder: order._id, table: table._id, status: "PREPARING" });
+    await expect(markKotReady(kot._id, actor)).rejects.toMatchObject({ statusCode: 409 });
+
+    expect((await KitchenOrderTicket.findById(kot._id)).status).toBe("PREPARING");
+    expect((await FoodOrder.findById(order._id)).status).toBe("PREPARING");
+    expect((await InventoryItem.findById(inventory._id)).quantityOnHand.toString()).toBe("10.00");
+    expect(await StockMovement.countDocuments({ reference: String(order._id), movementType: "ISSUE" })).toBe(0);
+  });
 });

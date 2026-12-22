@@ -20,10 +20,30 @@ export const financeApi = baseApi.injectEndpoints({
     getGroupChapaReturnStatus: builder.query({
       query: (reference) => `/payments/chapa/group/return-status?reference=${encodeURIComponent(reference)}`,
       providesTags: ['Folio', 'GroupReservation'],
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled
+          if (data?.data?.status === 'SUCCESS') {
+            dispatch(baseApi.util.invalidateTags(['Folio', 'GroupReservation']))
+          }
+        } catch {
+          // The return page displays the verification failure state.
+        }
+      },
     }),
     getStaffChapaReturnStatus: builder.query({
       query: (reference) => `/payments/chapa/staff/return-status?reference=${encodeURIComponent(reference)}`,
       providesTags: ['Folio', 'Reservation'],
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled
+          if (data?.data?.status === 'SUCCESS') {
+            dispatch(baseApi.util.invalidateTags(['Folio', 'Reservation']))
+          }
+        } catch {
+          // The return page displays the verification failure state.
+        }
+      },
     }),
     closeFolio: builder.mutation({
       query: ({ id, idempotencyKey = newIdempotencyKey() }) => ({ url: `/folios/${id}/close`, method: 'POST', headers: { 'Idempotency-Key': idempotencyKey } }),

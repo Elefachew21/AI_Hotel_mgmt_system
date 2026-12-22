@@ -1,0 +1,17 @@
+export const staffProfileResources = {
+  am: {
+    staff: {
+      personalProfileDescription: '\u12e8\u130d\u120d \u12dd\u122d\u12dd\u122e\u127d\u12ce\u1295\u1293 \u12e8\u1218\u1208\u12eb \u1201\u1294\u1273\u12ce\u1295 \u12ed\u1218\u120d\u12a8\u1271\u1362',
+      roleLabels: {
+        SUPER_ADMIN: '\u12cb\u1293 \u12a0\u1235\u1270\u12f3\u12f3\u122a',
+        MANAGER: '\u12a0\u1235\u1270\u12f3\u12f3\u122a',
+        RECEPTIONIST: '\u12e8\u1218\u1240\u1260\u12eb \u1230\u122b\u1270\u129b',
+        HOUSEKEEPER: '\u12e8\u1305\u12f3\u1275 \u1230\u122b\u1270\u129b',
+        MAINTENANCE_TECHNICIAN: '\u12e8\u1305\u1308\u1293 \u1274\u12ad\u1292\u123a\u12eb\u1295',
+        KITCHEN_STAFF: '\u12e8\u121b\u12a5\u12f5 \u1264\u1275 \u1230\u122b\u1270\u129b',
+        WAITER: '\u12a0\u1235\u1270\u1293\u130b\u1305',
+        CASHIER: '\u1308\u1295\u12d8\u1265 \u1270\u1240\u1263\u12ed'
+      }
+    }
+  }
+}
